@@ -2010,12 +2010,23 @@ that value, it can collect even when it did not receive the response to
 <code>collect</code> and <code>delete</code>, the application <span class="bcp14">MUST</span> choose the <code>jti</code> of a
 <code>create</code> request so that it cannot be guessed.<a href="#section-5.3-1" class="pilcrow">¶</a></p>
 <p id="section-5.3-2">The identity provider looks up the request by <code>iss</code> and <code>request_jti</code>,
-and returns <code>invalid_grant</code> if it knows no such request or, when the
-request names a connection, if it no longer holds an active record bound
-to the request. It verifies the <code>collect</code> as in <a href="#messages" class="auto internal xref">Section 6.3</a>; if that
-fails, it responds with HTTP status 401 and <code>invalid_client</code> and changes
-nothing. It returns <code>invalid_grant</code> if <code>connection</code> does not equal that
-of the <code>create</code> request. It then responds
+and returns <code>invalid_grant</code> if it knows no such request. A request in a
+final state receives the response that <a href="#states" class="auto internal xref">Section 5.6</a> gives it, without
+verification. An Active request whose connection the identity provider
+no longer holds as an active record receives <code>invalid_grant</code> and stays
+Active (<a href="#replace" class="auto internal xref">Section 7.1.1</a>). Otherwise the identity provider verifies the
+<code>collect</code> as in <a href="#messages" class="auto internal xref">Section 6.3</a>, with the Pairing Key that the record bound
+to the request gives even when that record is no longer active, and
+returns <code>invalid_grant</code> if <code>connection</code> does not equal that of the
+<code>create</code> request. If the <code>collect</code> does not verify, it responds with
+HTTP status 401 and <code>invalid_client</code>. If it cannot obtain the key, for
+example because a Client ID Metadata Document cannot be retrieved and it
+holds no usable copy, it responds with <code>slow_down</code> and names the
+document in <code>error_description</code>: the <code>collect</code> is neither accepted nor
+rejected. In both cases it changes nothing and records no <code>code</code>. For an
+Approved request, a record that is no longer active fails the re-check
+(<a href="#recheck" class="auto internal xref">Section 5.3.1</a>), which disables whatever an interrupted activation
+enabled. It then responds
 according to the request's state as <a href="#states" class="auto internal xref">Section 5.6</a> describes, with HTTP
 status 400 and the error codes of Section 3.5 of <span>[<a href="#RFC8628" class="cite xref">RFC8628</a>]</span>, using
 <code>slow_down</code> when the application collects more often than <code>interval</code>.<a href="#section-5.3-2" class="pilcrow">¶</a></p>
@@ -2178,7 +2189,8 @@ Requested (<a href="#pairing-token" class="auto internal xref">Section 5.4</a>),
 first.<a href="#section-5.5-4" class="pilcrow">¶</a></p>
 <p id="section-5.5-5">Removing a pairing does not remove the connection it was established on.
 A party that removes a connection <span class="bcp14">MUST</span> remove every request bound to it
-that it has not activated, and every pairing based on it (<a href="#replace" class="auto internal xref">Section 7.1.1</a>).<a href="#section-5.5-5" class="pilcrow">¶</a></p>
+that it has not activated and that has not reached a final state, and
+every pairing based on it (<a href="#replace" class="auto internal xref">Section 7.1.1</a>).<a href="#section-5.5-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="states">
@@ -2190,8 +2202,8 @@ that it has not activated, and every pairing based on it (<a href="#replace" cla
 final state. The
 tables below give, for each event, the states in which it is allowed,
 the checks the party performs, the durable change to its state, and its
-response. A party <span class="bcp14">MUST NOT</span> change the state of a request except as these
-tables describe; an event in a state that its table does not list
+response. A party <span class="bcp14">MUST NOT</span> change the state of a request except as this
+section describes; an event in a state that its table does not list
 changes nothing. Where several rows match an event in
 a state, the first of them in table order applies.<a href="#section-5.6-1" class="pilcrow">¶</a></p>
 <p id="section-5.6-2">At the identity provider, a request is Pending until it is decided or
@@ -2207,6 +2219,13 @@ activation cannot enable anything after the request has expired, failed,
 or been removed. When a request leaves Approved for any state other than
 Active, the identity provider disables whatever it had enabled for it.
 Declined, Expired, Failed, and Removed are final.<a href="#section-5.6-2" class="pilcrow">¶</a></p>
+<p id="section-5.6-3">For an Approved request without a connection, presenting the correct
+<code>code</code> is a durable change of its own. Once a <code>collect</code> has been
+verified, the identity provider records a correct <code>code</code> in it as
+presented before it matches the <code>collect</code> against the table, and keeps
+that record whatever response the <code>collect</code> receives, including
+<code>slow_down</code> for collecting more often than <code>interval</code>. The <code>collect</code>
+that presents the code can therefore also activate the request.<a href="#section-5.6-3" class="pilcrow">¶</a></p>
 <span id="name-request-states-at-the-ident"></span><table class="center" id="table-2">
           <caption>
 <a href="#table-2" class="selfRef">Table 2</a>:
@@ -2260,8 +2279,32 @@ Declined, Expired, Failed, and Removed are final.<a href="#section-5.6-2" class=
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">
+                <code>collect</code>, no active record</td>
+              <td class="text-left" rowspan="1" colspan="1">Active</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#collection" class="auto internal xref">Section 5.3</a>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">None</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>invalid_grant</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>collect</code>, key unavailable</td>
+              <td class="text-left" rowspan="1" colspan="1">Pending, Approved, Active</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#collection" class="auto internal xref">Section 5.3</a>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">None</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>slow_down</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
                 <code>collect</code> that fails verification</td>
-              <td class="text-left" rowspan="1" colspan="1">Any but none</td>
+              <td class="text-left" rowspan="1" colspan="1">Pending, Approved, Active</td>
               <td class="text-left" rowspan="1" colspan="1">
                 <a href="#collection" class="auto internal xref">Section 5.3</a>
 </td>
@@ -2412,11 +2455,11 @@ Declined, Expired, Failed, and Removed are final.<a href="#section-5.6-2" class=
             </tr>
           </tbody>
         </table>
-<p id="section-5.6-4">At the application, a request is Requested from <code>create</code> until it is
+<p id="section-5.6-5">At the application, a request is Requested from <code>create</code> until it is
 activated or reaches a final state. A Pairing Token for a request
 without a connection waits in Confirming for the administrator
 (<a href="#no-connection" class="auto internal xref">Section 6.5</a>). Ended and Removed are final; Ended is a request
-that the identity provider declined or let expire.<a href="#section-5.6-4" class="pilcrow">¶</a></p>
+that the identity provider declined or let expire.<a href="#section-5.6-5" class="pilcrow">¶</a></p>
 <span id="name-request-states-at-the-appli"></span><table class="center" id="table-3">
           <caption>
 <a href="#table-3" class="selfRef">Table 3</a>:
@@ -2512,9 +2555,9 @@ that the identity provider declined or let expire.<a href="#section-5.6-4" class
             </tr>
           </tbody>
         </table>
-<p id="section-5.6-6">The application sends <code>delete</code> after <code>invalid_grant</code> because the
+<p id="section-5.6-7">The application sends <code>delete</code> after <code>invalid_grant</code> because the
 identity provider can hold a request Active after removing the record
-it was bound to (<a href="#replace" class="auto internal xref">Section 7.1.1</a>).<a href="#section-5.6-6" class="pilcrow">¶</a></p>
+it was bound to (<a href="#replace" class="auto internal xref">Section 7.1.1</a>).<a href="#section-5.6-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="initiation">
@@ -2890,14 +2933,13 @@ administrator's session and that <code>iss</code> is the Party Identifier it sen
 the request to, and then sends <code>collect</code> with the member <code>code</code>. The
 identity provider activates the request only once the code it issued
 for that request has been presented in a <code>collect</code>. It records that
-the code was presented when it first receives it, before any re-check
-or enabling, so that a <code>collect</code> answered with <code>slow_down</code> still
-counts as presenting it, and accepts it only once. Later <code>collect</code>
-requests need no code. A wrong code, or one presented after it
-expired, fails the request (<a href="#states" class="auto internal xref">Section 5.6</a>). PKCE <span>[<a href="#RFC7636" class="cite xref">RFC7636</a>]</span> is not used:
-a party that intercepts the code cannot redeem it, because only a
-<code>collect</code> signed with the application's Pairing Key and naming
-<code>request_jti</code> can.<a href="#section-6.5-5.5.1" class="pilcrow">¶</a></p>
+the code was presented as <a href="#states" class="auto internal xref">Section 5.6</a> describes, so that a <code>collect</code>
+answered with <code>slow_down</code> still counts as presenting it, and accepts
+it only once. Later <code>collect</code> requests need no code. A wrong code, or
+one presented after it expired, fails the request (<a href="#states" class="auto internal xref">Section 5.6</a>). PKCE
+<span>[<a href="#RFC7636" class="cite xref">RFC7636</a>]</span> is not used: a party that intercepts the code cannot
+redeem it, because only a <code>collect</code> signed with the application's
+Pairing Key and naming <code>request_jti</code> can.<a href="#section-6.5-5.5.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-6.5-5.6">
             <p id="section-6.5-5.6.1">The application <span class="bcp14">MUST NOT</span> activate the pairing until its administrator,
