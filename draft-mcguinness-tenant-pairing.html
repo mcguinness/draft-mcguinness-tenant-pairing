@@ -2009,27 +2009,41 @@ that value, it can collect even when it did not receive the response to
 <code>collect</code> has its own <code>jti</code>. Because <code>request_jti</code> names the request in
 <code>collect</code> and <code>delete</code>, the application <span class="bcp14">MUST</span> choose the <code>jti</code> of a
 <code>create</code> request so that it cannot be guessed.<a href="#section-5.3-1" class="pilcrow">¶</a></p>
-<p id="section-5.3-2">The identity provider verifies that <code>iss</code> and <code>connection</code> equal those
-of that <code>create</code> request, and returns <code>invalid_grant</code> if they do not, if
-it knows no such request, or, when the request names a connection, if it
-no longer holds the record bound to the request. It then responds
+<p id="section-5.3-2">The identity provider looks up the request by <code>iss</code> and <code>request_jti</code>,
+and returns <code>invalid_grant</code> if it knows no such request. A request in a
+final state receives the response that <a href="#states" class="auto internal xref">Section 5.6</a> gives it, without
+verification. An Active request whose connection the identity provider
+no longer holds as an active record receives <code>invalid_grant</code> and stays
+Active (<a href="#replace" class="auto internal xref">Section 7.1.1</a>). Otherwise the identity provider verifies the
+<code>collect</code> as in <a href="#messages" class="auto internal xref">Section 6.3</a>, with the Pairing Key that the record bound
+to the request gives even when that record is no longer active, and
+returns <code>invalid_grant</code> if <code>connection</code> does not equal that of the
+<code>create</code> request. If the <code>collect</code> does not verify, it responds with
+HTTP status 401 and <code>invalid_client</code>. If it cannot obtain the key, for
+example because a Client ID Metadata Document cannot be retrieved and it
+holds no usable copy, it responds with <code>slow_down</code> and names the
+document in <code>error_description</code>: the <code>collect</code> is neither accepted nor
+rejected. In both cases it changes nothing and records no <code>code</code>. For an
+Approved request, a record that is no longer active fails the re-check
+(<a href="#recheck" class="auto internal xref">Section 5.3.1</a>), which disables whatever an interrupted activation
+enabled. It then responds
 according to the request's state as <a href="#states" class="auto internal xref">Section 5.6</a> describes, with HTTP
 status 400 and the error codes of Section 3.5 of <span>[<a href="#RFC8628" class="cite xref">RFC8628</a>]</span>, using
 <code>slow_down</code> when the application collects more often than <code>interval</code>.<a href="#section-5.3-2" class="pilcrow">¶</a></p>
-<p id="section-5.3-3">The first <code>collect</code> after approval activates the request: the identity
-provider re-checks the connection (<a href="#recheck" class="auto internal xref">Section 5.3.1</a>), enables the approved
-capabilities that it enables, and returns the first Pairing Token
-(<a href="#pairing-token" class="auto internal xref">Section 5.4</a>). Every later <code>collect</code> returns a newly signed
-Pairing Token and enables nothing. Every Pairing Token for a request
-<span class="bcp14">MUST</span> carry the same <code>capabilities</code> and <code>idp</code>.<a href="#section-5.3-3" class="pilcrow">¶</a></p>
+<p id="section-5.3-3">Each <code>collect</code> for an Approved request attempts activation
+(<a href="#states" class="auto internal xref">Section 5.6</a>). The first that passes the re-check (<a href="#recheck" class="auto internal xref">Section 5.3.1</a>), once the
+<code>code</code> has been presented when the request names no connection
+(<a href="#no-connection" class="auto internal xref">Section 6.5</a>), and whose enabling completes, activates the request
+and receives the first Pairing Token (<a href="#pairing-token" class="auto internal xref">Section 5.4</a>). Every later
+<code>collect</code> receives a newly signed Pairing Token and enables nothing.
+Every Pairing Token for a request <span class="bcp14">MUST</span> carry the same <code>capabilities</code> and
+<code>idp</code>.<a href="#section-5.3-3" class="pilcrow">¶</a></p>
 <p id="section-5.3-4">The identity provider <span class="bcp14">MUST</span> keep the state of a request for as long as
 its pairing exists, so that the application can recover the Pairing
-Token. For a request without a connection, it returns the first
-Pairing Token only to a <code>collect</code> that also carries the <code>code</code> it issued
-for that request, and answers an earlier <code>collect</code> with
-<code>authorization_pending</code> (<a href="#no-connection" class="auto internal xref">Section 6.5</a>). An approved request whose
-Pairing Token is not collected before an expiry that the identity
-provider sets becomes expired, and nothing is enabled.<a href="#section-5.3-4" class="pilcrow">¶</a></p>
+Token while the identity provider holds the record bound to the request
+(<a href="#replace" class="auto internal xref">Section 7.1.1</a>). An approved request whose Pairing Token is not collected
+before an expiry that the identity provider sets becomes expired, and
+nothing stays enabled for it.<a href="#section-5.3-4" class="pilcrow">¶</a></p>
 <div id="recheck">
 <section id="section-5.3.1">
           <h4 id="name-re-checking-the-connection">
@@ -2040,8 +2054,9 @@ current records that:<a href="#section-5.3.1-1" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-5.3.1-2">
 <li id="section-5.3.1-2.1">
               <p id="section-5.3.1-2.1.1">when the request names a connection, the record bound to the request
-still exists in the same tenant and still gives the application's
-Party Identifier as the request's <code>iss</code> (<a href="#pairing-keys" class="auto internal xref">Section 6.2</a>);<a href="#section-5.3.1-2.1.1" class="pilcrow">¶</a></p>
+is still active, in the same tenant, and still gives the
+application's Party Identifier as the request's <code>iss</code>
+(<a href="#pairing-keys" class="auto internal xref">Section 6.2</a>);<a href="#section-5.3.1-2.1.1" class="pilcrow">¶</a></p>
 </li>
             <li id="section-5.3.1-2.2">
               <p id="section-5.3.1-2.2.1">when the request names a connection, each document that an approved
@@ -2054,16 +2069,22 @@ redirect URIs of the Client ID Metadata Document for <code>oidc_client</code>
               <p id="section-5.3.1-2.3.1">it still supports each approved capability that it enables.<a href="#section-5.3.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
           </ol>
-<p id="section-5.3.1-3">The <code>collect</code> that activates the request is verified with the Pairing
-Key that the current record gives (<a href="#messages" class="auto internal xref">Section 6.3</a>), so a change of that
-key since <code>create</code> is also checked. The <code>create</code> request is not verified
-again: its <code>exp</code> and <code>jti</code> were checked when it arrived
-(<a href="#request-processing" class="auto internal xref">Section 5.1.1</a>). If a check fails, the request becomes Failed
-and the identity provider responds with <code>invalid_grant</code>. If a document
-that a check needs cannot be retrieved, the request stays Approved and
-the identity provider responds with HTTP status 503. When the request
-names a connection, the identity provider records with the pairing the
-Delivery Origins it checked (<a href="#approval-scope" class="auto internal xref">Section 4.2</a>).<a href="#section-5.3.1-3" class="pilcrow">¶</a></p>
+<p id="section-5.3.1-3">The <code>collect</code> that activates the request is verified with a Pairing Key
+that the current record gives (<a href="#messages" class="auto internal xref">Section 6.3</a>): a key that the application
+has rotated since <code>create</code> is accepted, and one that the record no
+longer gives is rejected with HTTP status 401, which changes nothing
+(<a href="#collection" class="auto internal xref">Section 5.3</a>). The <code>create</code> request is not verified again: its <code>exp</code>
+and <code>jti</code> were checked when it arrived (<a href="#request-processing" class="auto internal xref">Section 5.1.1</a>). If a
+check in this list fails, the request becomes Failed, the identity
+provider disables whatever it had enabled for it, and it responds with
+<code>invalid_grant</code>. If a document that a check needs cannot be retrieved,
+the request stays Approved and the identity provider responds with
+<code>slow_down</code>, so that the application keeps polling at a longer interval
+(Section 3.5 of <span>[<a href="#RFC8628" class="cite xref">RFC8628</a>]</span>), and names the document in
+<code>error_description</code> (Section 5.2 of <span>[<a href="#RFC6749" class="cite xref">RFC6749</a>]</span>) so that the application
+can tell its administrator. When the request names a connection, the
+identity provider records with the pairing the Delivery Origins it
+checked (<a href="#approval-scope" class="auto internal xref">Section 4.2</a>).<a href="#section-5.3.1-3" class="pilcrow">¶</a></p>
 <p id="section-5.3.1-4">Before activating, the application verifies that its own record of the
 connection still exists in the same tenant and still names the key, or
 the origin of the key, it used to verify the Pairing Token.<a href="#section-5.3.1-4" class="pilcrow">¶</a></p>
@@ -2118,8 +2139,8 @@ application removes the request (<a href="#unpair" class="auto internal xref">Se
 the identity provider enabled when it activated the request. When the
 application's record of the connection holds the identity provider's
 tenant, the application <span class="bcp14">MUST</span> also verify that <code>idp.tenant</code> equals it.<a href="#section-5.4-3" class="pilcrow">¶</a></p>
-<p id="section-5.4-4">The identity provider activates a request when it first returns a
-Pairing Token for it, rather than when its administrator approves, so
+<p id="section-5.4-4">The identity provider activates a request on collection (<a href="#states" class="auto internal xref">Section 5.6</a>),
+rather than when its administrator approves, so
 that an approval nobody collects changes nothing (Section 5.1.1 of
 <span>[<a href="#SAML-MIGRATION" class="cite xref">SAML-MIGRATION</a>]</span>). The application activates the request on the first
 Pairing Token that passes these checks and the re-check of <a href="#recheck" class="auto internal xref">Section 5.3.1</a>,
@@ -2140,8 +2161,8 @@ has none.<a href="#section-5.4-4" class="pilcrow">¶</a></p>
 capabilities it enabled for it and <span class="bcp14">MUST</span> send the other party a Pairing
 Request whose <code>op</code> is <code>delete</code> and which carries <code>request_jti</code>, the
 <code>jti</code> of the <code>create</code> request. It <span class="bcp14">SHOULD</span> retry until it receives a
-successful response. The application can remove a request that is still
-Pending, which withdraws it from approval.<a href="#section-5.5-1" class="pilcrow">¶</a></p>
+successful response. The application can remove a request before it is
+decided, which withdraws it from approval.<a href="#section-5.5-1" class="pilcrow">¶</a></p>
 <p id="section-5.5-2">The sender signs a <code>delete</code> with a key that the recipient obtains from
 the sender's Party Identifier recorded with the request, rather than
 from the connection's record: a key from the <code>jwks_uri</code> of the identity
@@ -2153,21 +2174,23 @@ enable, so it does not need the evidence of the connection, and it still
 works after a party has removed its record of a SAML connection
 (<a href="#replace" class="auto internal xref">Section 7.1.1</a>).<a href="#section-5.5-2" class="pilcrow">¶</a></p>
 <p id="section-5.5-3">The recipient looks up the request by <code>iss</code> and <code>request_jti</code>. If it
-holds that request and the request has not ended, it verifies the
-<code>delete</code> as in <a href="#messages" class="auto internal xref">Section 6.3</a> with that key, responding with HTTP status
-401 and <code>invalid_client</code> if that fails; otherwise it moves the request
-to Removed, disables the capabilities it enabled for it, and responds
-with HTTP status 204. To any other <code>delete</code> it responds with HTTP status
-204 and changes nothing, so that a retry succeeds after the recipient
-has removed or forgotten the request. Only a caller that knows the
-request's <code>jti</code> can tell these cases apart (<a href="#collection" class="auto internal xref">Section 5.3</a>).<a href="#section-5.5-3" class="pilcrow">¶</a></p>
+holds that request and the request is not in a final state, it verifies
+the <code>delete</code> as in <a href="#messages" class="auto internal xref">Section 6.3</a> with that key, responding with HTTP
+status 401 and <code>invalid_client</code> if that fails; otherwise it moves the
+request to Removed, disables the capabilities it enabled for it, and
+responds with HTTP status 204. It does not send a <code>delete</code> in return. To
+any other <code>delete</code> it responds with HTTP status 204 and changes nothing,
+so that a retry succeeds after the recipient has removed or forgotten
+the request. Only a caller that knows the request's <code>jti</code> can tell these
+cases apart (<a href="#collection" class="auto internal xref">Section 5.3</a>).<a href="#section-5.5-3" class="pilcrow">¶</a></p>
 <p id="section-5.5-4">The application acts only on a Pairing Token for a request that is still
 Requested (<a href="#pairing-token" class="auto internal xref">Section 5.4</a>), so a removal takes effect whether the
 <code>delete</code> or a Pairing Token that answers an earlier <code>collect</code> arrives
 first.<a href="#section-5.5-4" class="pilcrow">¶</a></p>
 <p id="section-5.5-5">Removing a pairing does not remove the connection it was established on.
-A party that removes a connection removes every pairing based on it
-(<a href="#replace" class="auto internal xref">Section 7.1.1</a>).<a href="#section-5.5-5" class="pilcrow">¶</a></p>
+A party that removes a connection <span class="bcp14">MUST</span> remove every request bound to it
+that it has not activated and that has not reached a final state, and
+every pairing based on it (<a href="#replace" class="auto internal xref">Section 7.1.1</a>).<a href="#section-5.5-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="states">
@@ -2175,19 +2198,34 @@ A party that removes a connection removes every pairing based on it
         <h3 id="name-request-states">
 <a href="#section-5.6" class="section-number selfRef">5.6. </a><a href="#name-request-states" class="section-name selfRef">Request States</a>
         </h3>
-<p id="section-5.6-1">A request has a state at each party from <code>create</code> until it ends. The
+<p id="section-5.6-1">A request has a state at each party from <code>create</code> until it reaches a
+final state. The
 tables below give, for each event, the states in which it is allowed,
 the checks the party performs, the durable change to its state, and its
-response. A party <span class="bcp14">MUST NOT</span> change the state of a request except as these
-tables describe; an event in a state that its table does not list
-changes nothing.<a href="#section-5.6-1" class="pilcrow">¶</a></p>
+response. A party <span class="bcp14">MUST NOT</span> change the state of a request except as this
+section describes; an event in a state that its table does not list
+changes nothing. Where several rows match an event in
+a state, the first of them in table order applies.<a href="#section-5.6-1" class="pilcrow">¶</a></p>
 <p id="section-5.6-2">At the identity provider, a request is Pending until it is decided or
-expires. Activation is one change of state: it enables the approved
-capabilities that the identity provider enables and fixes every member
-of the Pairing Token except <code>iat</code>, <code>exp</code>, and <code>jti</code>, so that a <code>collect</code>
-processed at the same time as another sees the request either Approved
-or Active, never between the two. Declined, Expired, Failed, and Removed
-are final.<a href="#section-5.6-2" class="pilcrow">¶</a></p>
+expires. Activation enables the approved capabilities that the identity
+provider enables and fixes every member of the Pairing Token except
+<code>iat</code>, <code>exp</code>, and <code>jti</code>. Each <code>collect</code> for an Approved request attempts
+it, resuming an activation that was interrupted. The identity provider
+<span class="bcp14">MUST</span> enable the capabilities of a request at most once, also when an
+activation is interrupted and repeated, and <span class="bcp14">MUST NOT</span> return a Pairing
+Token for a request until enabling has completed. It <span class="bcp14">MUST NOT</span> enable a
+capability for a request that has left Approved, so that an interrupted
+activation cannot enable anything after the request has expired, failed,
+or been removed. When a request leaves Approved for any state other than
+Active, the identity provider disables whatever it had enabled for it.
+Declined, Expired, Failed, and Removed are final.<a href="#section-5.6-2" class="pilcrow">¶</a></p>
+<p id="section-5.6-3">For an Approved request without a connection, presenting the correct
+<code>code</code> is a durable change of its own. Once a <code>collect</code> has been
+verified, the identity provider records a correct <code>code</code> in it as
+presented before it matches the <code>collect</code> against the table, and keeps
+that record whatever response the <code>collect</code> receives, including
+<code>slow_down</code> for collecting more often than <code>interval</code>. The <code>collect</code>
+that presents the code can therefore also activate the request.<a href="#section-5.6-3" class="pilcrow">¶</a></p>
 <span id="name-request-states-at-the-ident"></span><table class="center" id="table-2">
           <caption>
 <a href="#table-2" class="selfRef">Table 2</a>:
@@ -2215,6 +2253,15 @@ are final.<a href="#section-5.6-2" class="pilcrow">¶</a></p>
               <td class="text-left" rowspan="1" colspan="1">201</td>
             </tr>
             <tr>
+              <td class="text-left" rowspan="1" colspan="1">Binding, no connection</td>
+              <td class="text-left" rowspan="1" colspan="1">Pending, not bound</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#no-connection" class="auto internal xref">Section 6.5</a>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">Pending, bound to a tenant</td>
+              <td class="text-left" rowspan="1" colspan="1">None</td>
+            </tr>
+            <tr>
               <td class="text-left" rowspan="1" colspan="1">Decision</td>
               <td class="text-left" rowspan="1" colspan="1">Pending</td>
               <td class="text-left" rowspan="1" colspan="1">
@@ -2227,8 +2274,43 @@ are final.<a href="#section-5.6-2" class="pilcrow">¶</a></p>
               <td class="text-left" rowspan="1" colspan="1">Timeout</td>
               <td class="text-left" rowspan="1" colspan="1">Pending, Approved</td>
               <td class="text-left" rowspan="1" colspan="1">None</td>
-              <td class="text-left" rowspan="1" colspan="1">Expired</td>
+              <td class="text-left" rowspan="1" colspan="1">Expired, disabling what it enabled</td>
               <td class="text-left" rowspan="1" colspan="1">None</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>collect</code>, no active record</td>
+              <td class="text-left" rowspan="1" colspan="1">Active</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#collection" class="auto internal xref">Section 5.3</a>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">None</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>invalid_grant</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>collect</code>, key unavailable</td>
+              <td class="text-left" rowspan="1" colspan="1">Pending, Approved, Active</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#collection" class="auto internal xref">Section 5.3</a>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">None</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>slow_down</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>collect</code> that fails verification</td>
+              <td class="text-left" rowspan="1" colspan="1">Pending, Approved, Active</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#collection" class="auto internal xref">Section 5.3</a>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">None</td>
+              <td class="text-left" rowspan="1" colspan="1">401 <code>invalid_client</code>
+</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">
@@ -2245,21 +2327,10 @@ are final.<a href="#section-5.6-2" class="pilcrow">¶</a></p>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">
-                <code>collect</code>
-</td>
-              <td class="text-left" rowspan="1" colspan="1">Approved</td>
+                <code>collect</code> with a wrong or expired <code>code</code>, no connection</td>
+              <td class="text-left" rowspan="1" colspan="1">Approved, <code>code</code> not presented</td>
               <td class="text-left" rowspan="1" colspan="1">
-                <a href="#collection" class="auto internal xref">Section 5.3</a>, <a href="#recheck" class="auto internal xref">Section 5.3.1</a>
-</td>
-              <td class="text-left" rowspan="1" colspan="1">Active</td>
-              <td class="text-left" rowspan="1" colspan="1">First Pairing Token</td>
-            </tr>
-            <tr>
-              <td class="text-left" rowspan="1" colspan="1">
-                <code>collect</code>, re-check fails</td>
-              <td class="text-left" rowspan="1" colspan="1">Approved</td>
-              <td class="text-left" rowspan="1" colspan="1">
-                <a href="#recheck" class="auto internal xref">Section 5.3.1</a>
+                <a href="#no-connection" class="auto internal xref">Section 6.5</a>
 </td>
               <td class="text-left" rowspan="1" colspan="1">Failed</td>
               <td class="text-left" rowspan="1" colspan="1">
@@ -2268,13 +2339,50 @@ are final.<a href="#section-5.6-2" class="pilcrow">¶</a></p>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">
-                <code>collect</code>, document unavailable</td>
+                <code>collect</code> without the <code>code</code>, no connection</td>
+              <td class="text-left" rowspan="1" colspan="1">Approved, <code>code</code> not presented</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#no-connection" class="auto internal xref">Section 6.5</a>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">None</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>authorization_pending</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>collect</code>, re-check fails</td>
+              <td class="text-left" rowspan="1" colspan="1">Approved</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#recheck" class="auto internal xref">Section 5.3.1</a>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">Failed, disabling what it enabled</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>invalid_grant</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>collect</code>, document unavailable or enabling cannot complete</td>
               <td class="text-left" rowspan="1" colspan="1">Approved</td>
               <td class="text-left" rowspan="1" colspan="1">
                 <a href="#recheck" class="auto internal xref">Section 5.3.1</a>
 </td>
               <td class="text-left" rowspan="1" colspan="1">None</td>
-              <td class="text-left" rowspan="1" colspan="1">503</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>slow_down</code>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>collect</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">Approved</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#collection" class="auto internal xref">Section 5.3</a>, <a href="#recheck" class="auto internal xref">Section 5.3.1</a>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">Active</td>
+              <td class="text-left" rowspan="1" colspan="1">First Pairing Token</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">
@@ -2325,23 +2433,33 @@ are final.<a href="#section-5.6-2" class="pilcrow">¶</a></p>
 </td>
             </tr>
             <tr>
-              <td class="text-left" rowspan="1" colspan="1">Removal or <code>delete</code>
+              <td class="text-left" rowspan="1" colspan="1">Removal</td>
+              <td class="text-left" rowspan="1" colspan="1">Pending, Approved, Active</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#unpair" class="auto internal xref">Section 5.5</a>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">Removed, disabling what it enabled; sends <code>delete</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">None</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>delete</code>
 </td>
               <td class="text-left" rowspan="1" colspan="1">Pending, Approved, Active</td>
               <td class="text-left" rowspan="1" colspan="1">
                 <a href="#unpair" class="auto internal xref">Section 5.5</a>
 </td>
-              <td class="text-left" rowspan="1" colspan="1">Removed, disabling if Active</td>
-              <td class="text-left" rowspan="1" colspan="1">204 to a <code>delete</code>
-</td>
+              <td class="text-left" rowspan="1" colspan="1">Removed, disabling what it enabled</td>
+              <td class="text-left" rowspan="1" colspan="1">204</td>
             </tr>
           </tbody>
         </table>
-<p id="section-5.6-4">At the application, a request is Requested from <code>create</code> until it is
-activated or ends. A Pairing Token for a request without a connection
-waits in Confirming for the administrator (<a href="#no-connection" class="auto internal xref">Section 6.5</a>). Ended and
-Removed are final; Ended is a request that the identity provider
-declined or let expire.<a href="#section-5.6-4" class="pilcrow">¶</a></p>
+<p id="section-5.6-5">At the application, a request is Requested from <code>create</code> until it is
+activated or reaches a final state. A Pairing Token for a request
+without a connection waits in Confirming for the administrator
+(<a href="#no-connection" class="auto internal xref">Section 6.5</a>). Ended and Removed are final; Ended is a request
+that the identity provider declined or let expire.<a href="#section-5.6-5" class="pilcrow">¶</a></p>
 <span id="name-request-states-at-the-appli"></span><table class="center" id="table-3">
           <caption>
 <a href="#table-3" class="selfRef">Table 3</a>:
@@ -2358,15 +2476,6 @@ declined or let expire.<a href="#section-5.6-4" class="pilcrow">¶</a></p>
           </thead>
           <tbody>
             <tr>
-              <td class="text-left" rowspan="1" colspan="1">Pairing Token</td>
-              <td class="text-left" rowspan="1" colspan="1">Requested</td>
-              <td class="text-left" rowspan="1" colspan="1">
-                <a href="#pairing-token" class="auto internal xref">Section 5.4</a>, <a href="#recheck" class="auto internal xref">Section 5.3.1</a>
-</td>
-              <td class="text-left" rowspan="1" colspan="1">Active, or Confirming without a connection</td>
-              <td class="text-left" rowspan="1" colspan="1">None</td>
-            </tr>
-            <tr>
               <td class="text-left" rowspan="1" colspan="1">Pairing Token, checks fail</td>
               <td class="text-left" rowspan="1" colspan="1">Requested</td>
               <td class="text-left" rowspan="1" colspan="1">
@@ -2374,6 +2483,15 @@ declined or let expire.<a href="#section-5.6-4" class="pilcrow">¶</a></p>
 </td>
               <td class="text-left" rowspan="1" colspan="1">Removed; sends <code>delete</code>
 </td>
+              <td class="text-left" rowspan="1" colspan="1">None</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Pairing Token</td>
+              <td class="text-left" rowspan="1" colspan="1">Requested</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#pairing-token" class="auto internal xref">Section 5.4</a>, <a href="#recheck" class="auto internal xref">Section 5.3.1</a>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">Active, or Confirming without a connection</td>
               <td class="text-left" rowspan="1" colspan="1">None</td>
             </tr>
             <tr>
@@ -2415,21 +2533,31 @@ declined or let expire.<a href="#section-5.6-4" class="pilcrow">¶</a></p>
               <td class="text-left" rowspan="1" colspan="1">None</td>
             </tr>
             <tr>
-              <td class="text-left" rowspan="1" colspan="1">Removal or <code>delete</code>
+              <td class="text-left" rowspan="1" colspan="1">Removal</td>
+              <td class="text-left" rowspan="1" colspan="1">Requested, Confirming, Active</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#unpair" class="auto internal xref">Section 5.5</a>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">Removed, disabling if Active; sends <code>delete</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">None</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>delete</code>
 </td>
               <td class="text-left" rowspan="1" colspan="1">Requested, Confirming, Active</td>
               <td class="text-left" rowspan="1" colspan="1">
                 <a href="#unpair" class="auto internal xref">Section 5.5</a>
 </td>
               <td class="text-left" rowspan="1" colspan="1">Removed, disabling if Active</td>
-              <td class="text-left" rowspan="1" colspan="1">204 to a <code>delete</code>
-</td>
+              <td class="text-left" rowspan="1" colspan="1">204</td>
             </tr>
           </tbody>
         </table>
-<p id="section-5.6-6">The application sends <code>delete</code> after <code>invalid_grant</code> because the
+<p id="section-5.6-7">The application sends <code>delete</code> after <code>invalid_grant</code> because the
 identity provider can hold a request Active after removing the record
-it was bound to (<a href="#replace" class="auto internal xref">Section 7.1.1</a>).<a href="#section-5.6-6" class="pilcrow">¶</a></p>
+it was bound to (<a href="#replace" class="auto internal xref">Section 7.1.1</a>).<a href="#section-5.6-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="initiation">
@@ -2803,9 +2931,12 @@ single-use value valid for no more than five minutes, or
             <p id="section-6.5-5.5.1">The application <span class="bcp14">MUST</span> verify that <code>state</code> belongs to its
 administrator's session and that <code>iss</code> is the Party Identifier it sent
 the request to, and then sends <code>collect</code> with the member <code>code</code>. The
-identity provider returns the first Pairing Token only to a <code>collect</code>
-that carries the code it issued for that request, and invalidates the
-code on first use. Later <code>collect</code> requests need no code. PKCE
+identity provider activates the request only once the code it issued
+for that request has been presented in a <code>collect</code>. It records that
+the code was presented as <a href="#states" class="auto internal xref">Section 5.6</a> describes, so that a <code>collect</code>
+answered with <code>slow_down</code> still counts as presenting it, and accepts
+it only once. Later <code>collect</code> requests need no code. A wrong code, or
+one presented after it expired, fails the request (<a href="#states" class="auto internal xref">Section 5.6</a>). PKCE
 <span>[<a href="#RFC7636" class="cite xref">RFC7636</a>]</span> is not used: a party that intercepts the code cannot
 redeem it, because only a <code>collect</code> signed with the application's
 Pairing Key and naming <code>request_jti</code> can.<a href="#section-6.5-5.5.1" class="pilcrow">¶</a></p>
@@ -3183,11 +3314,16 @@ connection, it uses an issuer supplied by its administrator or a hint in
 the identity provider's SAML metadata.<a href="#section-8-7" class="pilcrow">¶</a></p>
 <p id="section-8-8">The identity provider locates the application's endpoints at the
 well-known URI on a Delivery Origin from its own record of the
-connection. For a <code>saml2</code> connection whose record holds service provider
-metadata with a <code>PairingInitiation</code> element, it uses that element's
-<code>Location</code> as the initiation endpoint instead. When there is a
-connection, the identity provider <span class="bcp14">MUST NOT</span> send a user agent to an
-initiation endpoint that does not have a Delivery Origin.<a href="#section-8-8" class="pilcrow">¶</a></p>
+connection, or, for a pairing without a connection, on the origin of the
+application's Party Identifier (<a href="#no-connection" class="auto internal xref">Section 6.5</a>). It records that
+origin with the request when it receives <code>create</code>, and locates the
+application's <code>tenant_pairing_endpoint</code> there for every <code>delete</code> it
+sends, also after it has removed its record of the connection. For a
+<code>saml2</code> connection whose record holds service provider metadata with a
+<code>PairingInitiation</code> element, it uses that element's <code>Location</code> as the
+initiation endpoint instead. When there is a connection, the identity
+provider <span class="bcp14">MUST NOT</span> send a user agent to an initiation endpoint that does
+not have a Delivery Origin.<a href="#section-8-8" class="pilcrow">¶</a></p>
 <p id="section-8-9">Discovery locates endpoints and does not establish trust, with one
 exception: when the identity provider's record designates no Client ID
 Metadata Document, the <code>client_id</code> member of the application's
@@ -3596,6 +3732,13 @@ an identity provider that holds several of them
         <li id="appendix-A-1.15">
           <p id="appendix-A-1.15.1">How an identity provider tells its administrators that a request is
 waiting in its console (<a href="#approval" class="auto internal xref">Section 5.2</a>).<a href="#appendix-A-1.15.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="appendix-A-1.16">
+          <p id="appendix-A-1.16.1">Reconciling a lost <code>delete</code>: neither party can learn whether the
+other still holds a pairing. A <code>collect</code> answers <code>invalid_grant</code>
+both for a removed request and for an active pairing whose original
+connection record is gone (<a href="#replace" class="auto internal xref">Section 7.1.1</a>), so it cannot serve as that
+indication.<a href="#appendix-A-1.16.1" class="pilcrow">¶</a></p>
 </li>
       </ol>
 </section>
