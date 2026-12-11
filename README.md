@@ -6,7 +6,7 @@ This is the working area for the individual Internet-Draft, "Tenant Pairing for 
 
 Tenant Pairing lets an identity provider and an application use an
 existing single sign-on connection to verify each other and approve
-additional identity services (OpenID Connect, provisioning, ID-JAG, WAG)
+additional identity services (OpenID Connect, SAML, ID-JAG, WAG)
 for a specific pair of tenants. Parties with no existing connection can
 also pair, with a narrower trust claim.
 

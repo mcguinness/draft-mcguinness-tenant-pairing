@@ -75,7 +75,6 @@ normative:
 informative:
   RFC3688:
   RFC6838:
-  RFC7644:
   RFC9493:
   I-D.carleton-workload-authz-grant:
   SAML-MIGRATION:
@@ -95,9 +94,9 @@ informative:
 Tenant Pairing lets an identity provider and an application use an
 existing single sign-on connection to verify each other and approve
 additional identity services for a specific pair of tenants. Examples
-include replacing a SAML connection with an OpenID Connect one, adding
-provisioning, and accepting Identity Assertion JWT Authorization Grants
-or Workload Authorization Grants. Each party proves itself using only
+include replacing a SAML connection with an OpenID Connect one and
+accepting Identity Assertion JWT Authorization Grants or Workload
+Authorization Grants. Each party proves itself using only
 what the other party's stored record of the existing connection
 already holds about it, and each side enables only what its own
 administrator approved. Parties with no existing connection can
@@ -107,14 +106,13 @@ also pair, with a narrower trust claim that this document states.
 
 # Introduction
 
-An enterprise identity provider and an application that share a
-single sign-on connection already trust each other for one purpose.
-Adding a second purpose today, such as moving the connection to
-OpenID Connect, provisioning accounts, or accepting identity assertion
-grants for API access, means administrators on both sides copy
-issuers, keys, and endpoints between consoles. Each copy is a chance
-for error, and none of them reuses the trust the connection already
-carries.
+An enterprise identity provider and an application that share a single
+sign-on connection already trust each other for one purpose. Adding a
+second purpose today, such as moving the connection to OpenID Connect or
+accepting identity assertion grants for API access, means administrators
+on both sides copy issuers, keys, and endpoints between consoles. Each
+copy is a chance for error, and none of them reuses the trust the
+connection already carries.
 
 This document defines a pairing. A pairing records which identity
 provider tenant and which application tenant work together, how each
@@ -126,17 +124,18 @@ that administrator recorded, by approving it. Each party then enables
 the approved services on its own side.
 
 For example, Acme already signs in to a payroll application through
-its identity provider. Acme's payroll administrator proposes
-provisioning, which authorizes the paired identity provider to
-designate the client that will provision accounts. Acme's identity
-administrator approves the proposal in the identity provider's
-console. The identity provider names its provisioning client, and the
-payroll application registers that client for Acme's payroll tenant.
-Removing the pairing ends that registration. The single sign-on
+its identity provider. Acme's payroll administrator proposes that the
+payroll application accept identity assertion grants from that
+identity provider, so that other applications Acme uses can call the
+payroll API for a signed-in user. Acme's identity administrator
+approves the proposal in the identity provider's console. The identity
+provider then issues those grants for the payroll application's
+authorization server, naming Acme's payroll tenant in each, and the
+payroll application accepts them from Acme's identity provider for
+that tenant only. Removing the pairing ends both. The single sign-on
 connection supplied the evidence of the relationship, the
-administrators supplied the authority, the identity provider supplied
-a value within that authority, and the application made a change for
-one tenant.
+administrators supplied the authority, each party stated its own
+tenant, and each made a change for that pair of tenants only.
 
 Each party verifies the other from what it already holds. Through the
 single sign-on connection, the application holds the identity
@@ -180,7 +179,7 @@ registered capability).
 
 The application identifies itself with a Client ID Metadata Document
 {{I-D.ietf-oauth-client-id-metadata-document}}. The Identity Assertion
-JWT Authorization Grant
+JWT Authorization Grant (ID-JAG)
 {{I-D.ietf-oauth-identity-assertion-authz-grant}} leaves the mapping
 between a Resource Authorization Server and its single sign-on
 relationship to be "established out of band" (Section 5.2 of that
@@ -244,8 +243,8 @@ Pairing:
   ({{paired-tenants}}).
 
 Capability:
-: A named identity service that one party can enable for the other,
-  such as accepting provisioning requests ({{capabilities}}). A party
+: A named identity service that one party can enable for the other, such
+  as accepting identity assertion grants ({{capabilities}}). A party
   advertises the capabilities it supports.
 
 Approval:
@@ -278,12 +277,12 @@ Proposal:
 ~~~
 
 The steps below follow the Acme example of the Introduction, in which
-the proposal is provisioning:
+the proposal is accepting ID-JAGs:
 
 1. The App Role's administrator selects the Anchor Connection and
    approves a proposal: the capabilities to enable on each side. Acme's
-   payroll administrator proposes `scim_client`, which the App Role
-   enables.
+   payroll administrator proposes `id_jag_audience`, which the IdP Role
+   enables, and `id_jag_issuer`, which the App Role enables.
 2. The App Role sends a signed `create` request naming the Anchor
    Connection, its Party Identifier and party data, and the proposal
    ({{pairing-request}}).
@@ -302,14 +301,15 @@ the proposal is provisioning:
 7. On the first collection after approval, the IdP Role re-checks the
    Anchor Connection, enables the approved capabilities that it enables,
    and returns a signed Pairing Token ({{pairing-token}}). For Acme, the
-   token names the provisioning client that the IdP Role designates, in
-   `idp.client_id`.
+   IdP Role starts issuing ID-JAGs for the payroll application's
+   authorization server and Acme's payroll tenant, and the token carries
+   its issuer and tenant in `idp`.
 8. The App Role re-checks the Anchor Connection and enables the approved
-   capabilities that it enables. The payroll application registers the
-   designated client for Acme's payroll tenant.
+   capabilities that it enables. The payroll application accepts
+   ID-JAGs from that issuer and tenant for Acme's payroll tenant.
 9. Either party can later remove the pairing, and each disables what it
-   enabled for it ({{unpair}}). The payroll application removes the
-   registration.
+   enabled for it ({{unpair}}). The IdP Role stops issuing ID-JAGs for
+   the pairing, and the payroll application stops accepting them.
 
 Other services change only the proposal. Moving sign-in to OpenID
 Connect proposes `oidc_client`, which the IdP Role enables by
@@ -394,13 +394,14 @@ enables it, what that role records and for which tenant, the values it
 uses and which party chooses each, and what its approval covers and
 when it ends where these differ from the rules above.
 
-For example, after a pairing with `scim_client`, the App Role records
+For example, after a pairing with `id_jag_issuer`, the App Role records
 `app.tenant`, from its own record of the Anchor Connection, as the
-tenant; `idp.client_id`, which the IdP Role designated in the Pairing
-Token, as the provisioning client; its administrator's approval of a
-proposal containing `scim_client` as the approval that covered that
-designation; and the removal of the pairing or of its Anchor Connection
-as the end of the registration.
+recipient tenant; `idp.issuer` and `idp.tenant`, which the IdP Role
+stated in the Pairing Token, as the issuer and tenant it accepts ID-JAGs
+from; its administrator's approval of a proposal containing
+`id_jag_issuer` as the approval that covered those values; and the
+removal of the pairing or of its Anchor Connection as the end of that
+trust.
 
 ## Party Data {#party-data}
 
@@ -413,11 +414,9 @@ others are defined with the service that uses them.
 | Member | Defined in |
 | --- | --- |
 | `idp.issuer`, `idp.tenant` | This section |
-| `idp.client_id` | {{provisioning}} |
 | `idp.saml_metadata_uri` | {{saml-sign-in}} |
 | `idp.tenant_claim` | {{workload-grants}} |
 | `app.client_id`, `app.authorization_server`, `app.tenant` | This section |
-| `app.scim_base_url` | {{provisioning}} |
 | `app.saml_metadata_uri` | {{saml-sign-in}} |
 
 `idp`:
@@ -939,15 +938,14 @@ pairing.
 | Use case | Anchor | Usually started at | IdP Role enables | App Role enables |
 | --- | --- | --- | --- | --- |
 | SAML to OpenID Connect | `saml2` | App Role | `oidc_client` | `oidc_issuer` |
-| Add provisioning | `saml2`, `oidc` | IdP Role | none | `scim_client` |
 | ID-JAG for an application | `saml2`, `oidc` | IdP Role | `id_jag_audience` | `id_jag_issuer` |
 | WAG, WIP as IdP Role | `saml2`, `oidc`, `none` | IdP Role | none | `wag_issuer` |
 | First single sign-on | `none` | App Role | `oidc_client` | `oidc_issuer` |
 | OpenID Connect to SAML | `oidc` | App Role | `saml_sp` | `saml_idp` |
 
 A proposal carries both columns in one `capabilities` array; each
-capability's definition says which party enables it. Shared Signals and
-logout are expected to be added as capabilities.
+capability's definition says which party enables it. Provisioning,
+Shared Signals, and logout are expected to be added as capabilities.
 
 ## OpenID Connect Sign-In {#oidc-sign-in}
 
@@ -999,22 +997,6 @@ This service uses two members of the party data ({{party-data}}):
 
 `app.saml_metadata_uri`:
 : The URL of the App Role's SAML metadata.
-
-## Provisioning {#provisioning}
-
-`scim_client`:
-: Enabled by the App Role, which records `idp.client_id` as a
-  provisioning client {{RFC7644}} at `app.authorization_server`.
-  {{approval-scope}} gives what an approval of `scim_client` covers.
-
-This service uses two members of the party data ({{party-data}}):
-
-`idp.client_id`:
-: A Client ID Metadata Document URL that the IdP Role uses when calling
-  the App Role's APIs.
-
-`app.scim_base_url`:
-: The App Role's SCIM service.
 
 ## Identity Assertion JWT Authorization Grants {#assertion-grants}
 
@@ -1249,7 +1231,7 @@ TODO. Registrations expected:
 2. Discovering the IdP Role from a domain for {{no-anchor}}, for
    example through the DNS policy of {{DAI}}, which defers client-side
    discovery.
-3. Shared Signals and logout capabilities.
+3. Provisioning, Shared Signals, and logout capabilities.
 4. The OpenID Connect Migration Profile for SAML 2.0 Service Providers
    (its Protocol Confusion section) conflicts with {{anchor-key-use}}.
 5. Whether every IdP Role must have an OAuth issuer.
@@ -1272,28 +1254,24 @@ TODO. Registrations expected:
 12. {{OIDC-ENTERPRISE}} defines `tenant`, `domain_hint`, and
     `client_id` for login initiation, but not `client_tenant`. Align
     when a revision adds it.
-13. Whether the App Role should limit the provisioning client that the
-    IdP Role designates for `scim_client`, for example to the origin of
-    `idp.issuer`, or have its administrator approve the named client
-    after the Pairing Token arrives ({{approval-scope}}).
-14. Verifying an issuer that the App Role's administrator associates
+13. Verifying an issuer that the App Role's administrator associates
     with a SAML identity provider before sending the administrator's
     user agent to it, for example with a signed response to `create`.
     That response would be a third JWT type verified with the anchor
     key ({{anchor-key-use}}).
-15. Service providers that share one entity identifier and one
+14. Service providers that share one entity identifier and one
     `AssertionConsumerService` location across tenants cannot be told
     apart by `anchor`, so their connections cannot anchor a pairing at
     an IdP Role that holds several of them ({{anchor-reference}}).
-16. Which keys verify later messages, such as `delete`, about a pairing
+15. Which keys verify later messages, such as `delete`, about a pairing
     whose replacement has completed and whose SAML connection has been
     removed ({{replace}}).
-17. How an IdP Role tells its administrators that a request is waiting
+16. How an IdP Role tells its administrators that a request is waiting
     in its console ({{approval}}).
-18. The browser return of {{no-anchor}} omits PKCE because the code is
+17. The browser return of {{no-anchor}} omits PKCE because the code is
     redeemed only in a `collect` that the App Role signs and that names
     `request_jti`. Confirm that nothing else needs it.
-19. Without an Anchor Connection, an administrator of another tenant who
+18. Without an Anchor Connection, an administrator of another tenant who
     approves a leaked `request_uri` and can make the App Role
     administrator's browser load the callback still attaches that
     tenant ({{approval-without-browser}}). Whether the App Role should
