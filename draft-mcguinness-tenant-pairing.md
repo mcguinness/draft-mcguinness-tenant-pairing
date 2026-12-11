@@ -614,12 +614,23 @@ that value, it can collect even when it did not receive the response to
 `create` request so that it cannot be guessed.
 
 The identity provider looks up the request by `iss` and `request_jti`,
-and returns `invalid_grant` if it knows no such request or, when the
-request names a connection, if it no longer holds an active record bound
-to the request. It verifies the `collect` as in {{messages}}; if that
-fails, it responds with HTTP status 401 and `invalid_client` and changes
-nothing. It returns `invalid_grant` if `connection` does not equal that
-of the `create` request. It then responds
+and returns `invalid_grant` if it knows no such request. A request in a
+final state receives the response that {{states}} gives it, without
+verification. An Active request whose connection the identity provider
+no longer holds as an active record receives `invalid_grant` and stays
+Active ({{replace}}). Otherwise the identity provider verifies the
+`collect` as in {{messages}}, with the Pairing Key that the record bound
+to the request gives even when that record is no longer active, and
+returns `invalid_grant` if `connection` does not equal that of the
+`create` request. If the `collect` does not verify, it responds with
+HTTP status 401 and `invalid_client`. If it cannot obtain the key, for
+example because a Client ID Metadata Document cannot be retrieved and it
+holds no usable copy, it responds with `slow_down` and names the
+document in `error_description`: the `collect` is neither accepted nor
+rejected. In both cases it changes nothing and records no `code`. For an
+Approved request, a record that is no longer active fails the re-check
+({{recheck}}), which disables whatever an interrupted activation
+enabled. It then responds
 according to the request's state as {{states}} describes, with HTTP
 status 400 and the error codes of Section 3.5 of {{RFC8628}}, using
 `slow_down` when the application collects more often than `interval`.
@@ -765,7 +776,8 @@ first.
 
 Removing a pairing does not remove the connection it was established on.
 A party that removes a connection MUST remove every request bound to it
-that it has not activated, and every pairing based on it ({{replace}}).
+that it has not activated and that has not reached a final state, and
+every pairing based on it ({{replace}}).
 
 ## Request States {#states}
 
@@ -773,8 +785,8 @@ A request has a state at each party from `create` until it reaches a
 final state. The
 tables below give, for each event, the states in which it is allowed,
 the checks the party performs, the durable change to its state, and its
-response. A party MUST NOT change the state of a request except as these
-tables describe; an event in a state that its table does not list
+response. A party MUST NOT change the state of a request except as this
+section describes; an event in a state that its table does not list
 changes nothing. Where several rows match an event in
 a state, the first of them in table order applies.
 
@@ -792,13 +804,23 @@ or been removed. When a request leaves Approved for any state other than
 Active, the identity provider disables whatever it had enabled for it.
 Declined, Expired, Failed, and Removed are final.
 
+For an Approved request without a connection, presenting the correct
+`code` is a durable change of its own. Once a `collect` has been
+verified, the identity provider records a correct `code` in it as
+presented before it matches the `collect` against the table, and keeps
+that record whatever response the `collect` receives, including
+`slow_down` for collecting more often than `interval`. The `collect`
+that presents the code can therefore also activate the request.
+
 | Event | In state | Checks | Change | Response |
 | --- | --- | --- | --- | --- |
 | `create` | None | {{request-processing}} | Pending | 201 |
 | Binding, no connection | Pending, not bound | {{no-connection}} | Pending, bound to a tenant | None |
 | Decision | Pending | {{approval}} | Approved or Declined | None |
 | Timeout | Pending, Approved | None | Expired, disabling what it enabled | None |
-| `collect` that fails verification | Any but none | {{collection}} | None | 401 `invalid_client` |
+| `collect`, no active record | Active | {{collection}} | None | `invalid_grant` |
+| `collect`, key unavailable | Pending, Approved, Active | {{collection}} | None | `slow_down` |
+| `collect` that fails verification | Pending, Approved, Active | {{collection}} | None | 401 `invalid_client` |
 | `collect` | Pending | {{collection}} | None | `authorization_pending` |
 | `collect` with a wrong or expired `code`, no connection | Approved, `code` not presented | {{no-connection}} | Failed | `invalid_grant` |
 | `collect` without the `code`, no connection | Approved, `code` not presented | {{no-connection}} | None | `authorization_pending` |
@@ -1097,14 +1119,13 @@ decision returns through the administrator's user agent:
   the request to, and then sends `collect` with the member `code`. The
   identity provider activates the request only once the code it issued
   for that request has been presented in a `collect`. It records that
-  the code was presented when it first receives it, before any re-check
-  or enabling, so that a `collect` answered with `slow_down` still
-  counts as presenting it, and accepts it only once. Later `collect`
-  requests need no code. A wrong code, or one presented after it
-  expired, fails the request ({{states}}). PKCE {{RFC7636}} is not used:
-  a party that intercepts the code cannot redeem it, because only a
-  `collect` signed with the application's Pairing Key and naming
-  `request_jti` can.
+  the code was presented as {{states}} describes, so that a `collect`
+  answered with `slow_down` still counts as presenting it, and accepts
+  it only once. Later `collect` requests need no code. A wrong code, or
+  one presented after it expired, fails the request ({{states}}). PKCE
+  {{RFC7636}} is not used: a party that intercepts the code cannot
+  redeem it, because only a `collect` signed with the application's
+  Pairing Key and naming `request_jti` can.
 * The application MUST NOT activate the pairing until its administrator,
   in the session that `state` belongs to, has been shown `idp.issuer`
   and `idp.tenant` from the Pairing Token and has confirmed them. When
