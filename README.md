@@ -1,8 +1,17 @@
-<!-- regenerate: on (set to off if you edit this file) -->
+<!-- regenerate: off (set to off if you edit this file) -->
 
 # Tenant Pairing for Identity Services
 
 This is the working area for the individual Internet-Draft, "Tenant Pairing for Identity Services".
+
+Tenant Pairing lets an identity provider and an application use an
+existing single sign-on connection to verify each other and approve
+additional identity services (OpenID Connect, provisioning, ID-JAG, WAG)
+for a specific pair of tenants. Parties with no existing connection can
+also pair, with a narrower trust claim.
+
+Status: unsubmitted. Workgroup and category are placeholders; see the
+Open Issues appendix.
 
 * [Editor's Copy](https://mcguinness.github.io/draft-mcguinness-tenant-pairing/#go.draft-mcguinness-tenant-pairing.html)
 * [Datatracker Page](https://datatracker.ietf.org/doc/draft-mcguinness-tenant-pairing)
