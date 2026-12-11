@@ -1240,7 +1240,7 @@ also pair, with a narrower trust claim that this document states.<a href="#secti
                 <p id="section-toc.1-1.7.2.1.1"><a href="#section-7.1" class="auto internal xref">7.1</a>.  <a href="#name-openid-connect-sign-in" class="internal xref">OpenID Connect Sign-In</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7.2.1.2.1">
-                    <p id="section-toc.1-1.7.2.1.2.1.1"><a href="#section-7.1.1" class="auto internal xref">7.1.1</a>.  <a href="#name-replacing-the-anchor-connec" class="internal xref">Replacing the Anchor Connection</a></p>
+                    <p id="section-toc.1-1.7.2.1.2.1.1"><a href="#section-7.1.1" class="auto internal xref">7.1.1</a>.  <a href="#name-moving-a-saml-connection-to" class="internal xref">Moving a SAML Connection to OpenID Connect</a></p>
 </li>
                 </ul>
 </li>
@@ -1385,16 +1385,19 @@ establish and remove one, <a href="#anchors" class="auto internal xref">Section 
         <h3 id="name-relationship-to-other-work">
 <a href="#section-1.1" class="section-number selfRef">1.1. </a><a href="#name-relationship-to-other-work" class="section-name selfRef">Relationship to Other Work</a>
         </h3>
-<p id="section-1.1-1">The request reference and the start at the identity provider are taken
+<p id="section-1.1-1">The approval link and the start at the identity provider are adapted
 from <span>[<a href="#SAML-MIGRATION" class="cite xref">SAML-MIGRATION</a>]</span>, which defines the SAML-to-OpenID-Connect case.
 As there, the application sends the request and the identity provider
 approves it, whichever side an administrator starts from. Unlike that
 document, the browser does not carry the decision back for a pairing
 with an Anchor Connection: the application collects it with signed
 requests, so an identity provider administrator can approve in the
-identity provider's own console at any time. This document also
-generalizes the anchor (any federation connection) and the outcome (any
-registered capability).<a href="#section-1.1-1" class="pilcrow">¶</a></p>
+identity provider's own console at any time. This
+document also generalizes the anchor (any federation connection) and the
+outcome (any registered capability). Collection follows the polling of
+the OAuth device authorization grant <span>[<a href="#RFC8628" class="cite xref">RFC8628</a>]</span>, and each capability is
+a JSON object in the shape of an OAuth authorization details object
+<span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
 <p id="section-1.1-2">The application identifies itself with a Client ID Metadata Document
 <span>[<a href="#I-D.ietf-oauth-client-id-metadata-document" class="cite xref">I-D.ietf-oauth-client-id-metadata-document</a>]</span>. The Identity Assertion
 JWT Authorization Grant (ID-JAG)
@@ -1501,8 +1504,8 @@ administrator approved.<a href="#section-2-2.20.1" class="pilcrow">¶</a></p>
         <dd class="break"></dd>
 <dt id="section-2-2.21">Proposal:</dt>
         <dd style="margin-left: 1.5em" id="section-2-2.22">
-          <p id="section-2-2.22.1">The capabilities that a <code>create</code> request asks to enable, on either
-side, with the party data they use (<a href="#pairing-request" class="auto internal xref">Section 5.1</a>).<a href="#section-2-2.22.1" class="pilcrow">¶</a></p>
+          <p id="section-2-2.22.1">The capability objects that a <code>create</code> request asks to enable, on
+either side (<a href="#pairing-request" class="auto internal xref">Section 5.1</a>).<a href="#section-2-2.22.1" class="pilcrow">¶</a></p>
 </dd>
       <dd class="break"></dd>
 </dl>
@@ -1521,7 +1524,7 @@ side, with the party data they use (<a href="#pairing-request" class="auto inter
      | (2) create (signed)                   |               |
      |--------------------------------------&gt;|               |
      |            (3) resolve anchor, verify |               |
-     | (4) request_uri, interval             |               |
+     | (4) approval_uri, interval            |               |
      |&lt;--------------------------------------|               |
      |                                       |  (5) approve  |
      |                                       |&lt;--------------|
@@ -1553,14 +1556,13 @@ record names or designates (<a href="#pairing-keys" class="auto internal xref">S
 </li>
         <li id="section-3-3.4">
           <p id="section-3-3.4.1">The IdP Role holds the request for the administrators of the tenant
-that holds that record, and returns a <code>request_uri</code> and a collection
-interval.<a href="#section-3-3.4.1" class="pilcrow">¶</a></p>
+that holds that record, and returns an <code>approval_uri</code> and a
+collection interval.<a href="#section-3-3.4.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-3-3.5">
           <p id="section-3-3.5.1">One of those administrators approves all or some of the proposed
-capabilities, or declines, in the IdP Role's console or at its
-approval endpoint, to which the App Role can link with the
-<code>request_uri</code> (<a href="#approval" class="auto internal xref">Section 5.2</a>).<a href="#section-3-3.5.1" class="pilcrow">¶</a></p>
+capabilities, or declines, in the IdP Role's console or at the
+<code>approval_uri</code>, to which the App Role can link (<a href="#approval" class="auto internal xref">Section 5.2</a>).<a href="#section-3-3.5.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-3-3.6">
           <p id="section-3-3.6.1">The App Role collects the decision with signed requests
@@ -1658,20 +1660,23 @@ cover the values a capability uses differently:<a href="#section-4.2-1" class="p
 <ul class="normal">
 <li class="normal" id="section-4.2-2.1">
             <p id="section-4.2-2.1.1">An IdP Role administrator approves after seeing the request. The
-values in <code>app</code> that a capability uses are named in that approval: the
-approval screen shows each of them (<a href="#approval" class="auto internal xref">Section 5.2</a>).<a href="#section-4.2-2.1.1" class="pilcrow">¶</a></p>
+values that a capability uses from <code>app</code> and from its object in the
+request are named in that approval: the approval screen shows each of
+them (<a href="#approval" class="auto internal xref">Section 5.2</a>).<a href="#section-4.2-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-4.2-2.2">
             <p id="section-4.2-2.2.1">An App Role administrator approves the proposal before the IdP Role's
 values exist. Proposing a capability that the App Role enables
 authorizes the IdP Role to designate, for this pairing only, the
-values that the capability takes from <code>idp</code>. The App Role records the
+values that the capability takes from <code>idp</code> and the members that the
+IdP Role adds to its object. The App Role records the
 values it receives in the Pairing Token, and a different value
 requires a new pairing.<a href="#section-4.2-2.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 <p id="section-4.2-3">An approval ends when its pairing is removed, including by removal of
-its Anchor Connection (<a href="#unpair" class="auto internal xref">Section 5.5</a>), except as <a href="#replace" class="auto internal xref">Section 7.1.1</a> says.<a href="#section-4.2-3" class="pilcrow">¶</a></p>
+its Anchor Connection (<a href="#unpair" class="auto internal xref">Section 5.5</a>) or, for a pairing with two anchors,
+of both (<a href="#replace" class="auto internal xref">Section 7.1.1</a>).<a href="#section-4.2-3" class="pilcrow">¶</a></p>
 <p id="section-4.2-4">A specification that defines a capability <span class="bcp14">MUST</span> state the role that
 enables it, what that role records and for which tenant, the values it
 uses and which party chooses each, and what its approval covers and
@@ -1691,54 +1696,57 @@ trust.<a href="#section-4.2-5" class="pilcrow">¶</a></p>
         <h3 id="name-party-data">
 <a href="#section-4.3" class="section-number selfRef">4.3. </a><a href="#name-party-data" class="section-name selfRef">Party Data</a>
         </h3>
-<p id="section-4.3-1">Each party describes itself in one JSON object: the App Role in the
-<code>app</code> member of its <code>create</code> request (<a href="#pairing-request" class="auto internal xref">Section 5.1</a>), and the IdP
-Role in the <code>idp</code> member of its Pairing Token (<a href="#pairing-token" class="auto internal xref">Section 5.4</a>). The
-members that identify a party and its tenant are defined here; the
-others are defined with the service that uses them.<a href="#section-4.3-1" class="pilcrow">¶</a></p>
+<p id="section-4.3-1">Each party identifies itself and its tenant in one JSON object: the App
+Role in the <code>app</code> member of its <code>create</code> request (<a href="#pairing-request" class="auto internal xref">Section 5.1</a>),
+and the IdP Role in the <code>idp</code> member of its Pairing Token
+(<a href="#pairing-token" class="auto internal xref">Section 5.4</a>). Any other value that a capability uses is a member
+of that capability's object (<a href="#capabilities" class="auto internal xref">Section 7</a>).<a href="#section-4.3-1" class="pilcrow">¶</a></p>
 <table class="center" id="table-1">
           <caption><a href="#table-1" class="selfRef">Table 1</a></caption>
 <thead>
             <tr>
               <th class="text-left" rowspan="1" colspan="1">Member</th>
+              <th class="text-left" rowspan="1" colspan="1">Carried in</th>
               <th class="text-left" rowspan="1" colspan="1">Defined in</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">
-                <code>idp.issuer</code>, <code>idp.tenant</code>
+                <code>issuer</code>, <code>tenant</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>idp</code>
 </td>
               <td class="text-left" rowspan="1" colspan="1">This section</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">
-                <code>idp.saml_metadata_uri</code>
+                <code>client_id</code>, <code>authorization_server</code>, <code>tenant</code>
 </td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>app</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">This section</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>saml_metadata_uri</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>saml_sp</code> and <code>saml_idp</code> objects</td>
               <td class="text-left" rowspan="1" colspan="1">
                 <a href="#saml-sign-in" class="auto internal xref">Section 7.2</a>
 </td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">
-                <code>idp.tenant_claim</code>
+                <code>tenant_claim</code>
 </td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>wag_issuer</code> object</td>
               <td class="text-left" rowspan="1" colspan="1">
                 <a href="#workload-grants" class="auto internal xref">Section 7.4</a>
-</td>
-            </tr>
-            <tr>
-              <td class="text-left" rowspan="1" colspan="1">
-                <code>app.client_id</code>, <code>app.authorization_server</code>, <code>app.tenant</code>
-</td>
-              <td class="text-left" rowspan="1" colspan="1">This section</td>
-            </tr>
-            <tr>
-              <td class="text-left" rowspan="1" colspan="1">
-                <code>app.saml_metadata_uri</code>
-</td>
-              <td class="text-left" rowspan="1" colspan="1">
-                <a href="#saml-sign-in" class="auto internal xref">Section 7.2</a>
 </td>
             </tr>
           </tbody>
@@ -1747,7 +1755,7 @@ others are defined with the service that uses them.<a href="#section-4.3-1" clas
           <dt id="section-4.3-3.1">
 <code>idp</code>:</dt>
           <dd style="margin-left: 1.5em" id="section-4.3-3.2">
-            <p id="section-4.3-3.2.1">JSON object with the IdP Role's data, including:<a href="#section-4.3-3.2.1" class="pilcrow">¶</a></p>
+            <p id="section-4.3-3.2.1">JSON object with the IdP Role's data, containing:<a href="#section-4.3-3.2.1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-4.3-3.2.2.1">
                 <p id="section-4.3-3.2.2.1.1"><code>issuer</code>: <span class="bcp14">REQUIRED</span>. Its Party Identifier.<a href="#section-4.3-3.2.2.1.1" class="pilcrow">¶</a></p>
@@ -1764,7 +1772,7 @@ its issuer is shared by several tenants.<a href="#section-4.3-3.2.2.2.1" class="
 <dt id="section-4.3-3.3">
 <code>app</code>:</dt>
           <dd style="margin-left: 1.5em" id="section-4.3-3.4">
-            <p id="section-4.3-3.4.1">JSON object with the App Role's data, including:<a href="#section-4.3-3.4.1" class="pilcrow">¶</a></p>
+            <p id="section-4.3-3.4.1">JSON object with the App Role's data, containing:<a href="#section-4.3-3.4.1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-4.3-3.4.2.1">
                 <p id="section-4.3-3.4.2.1.1"><code>client_id</code>: <span class="bcp14">REQUIRED</span>. Its Party Identifier.<a href="#section-4.3-3.4.2.1.1" class="pilcrow">¶</a></p>
@@ -1826,24 +1834,19 @@ it is. Only the App Role sends <code>create</code>, defined here, and <code>coll
 <dt id="section-5.1-3.5">
 <code>capabilities</code>:</dt>
           <dd style="margin-left: 1.5em" id="section-5.1-3.6">
-            <p id="section-5.1-3.6.1"><span class="bcp14">REQUIRED</span>. JSON array of the proposed capabilities: those the IdP Role
-would enable and those the App Role would enable (<a href="#capabilities" class="auto internal xref">Section 7</a>).
-<span class="bcp14">MUST NOT</span> be empty.<a href="#section-5.1-3.6.1" class="pilcrow">¶</a></p>
+            <p id="section-5.1-3.6.1"><span class="bcp14">REQUIRED</span>. JSON array of the proposal: one capability object for each
+capability that the IdP Role or the App Role would enable, carrying
+the members that the capability's definition says the App Role
+supplies (<a href="#capabilities" class="auto internal xref">Section 7</a>). <span class="bcp14">MUST NOT</span> be empty, and <span class="bcp14">MUST NOT</span> contain
+two objects of the same <code>type</code>.<a href="#section-5.1-3.6.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-5.1-3.7">
-<code>replaces_anchor</code>:</dt>
-          <dd style="margin-left: 1.5em" id="section-5.1-3.8">
-            <p id="section-5.1-3.8.1"><span class="bcp14">OPTIONAL</span>. Boolean. <code>true</code> if the new connection is to replace the
-Anchor Connection (<a href="#replace" class="auto internal xref">Section 7.1.1</a>). Default <code>false</code>.<a href="#section-5.1-3.8.1" class="pilcrow">¶</a></p>
-</dd>
-          <dd class="break"></dd>
-<dt id="section-5.1-3.9">
 <code>redirect_uri</code>, <code>state</code>:</dt>
-          <dd style="margin-left: 1.5em" id="section-5.1-3.10">
-            <p id="section-5.1-3.10.1"><span class="bcp14">REQUIRED</span> when the anchor is <code>none</code>, and ignored otherwise. Where the
+          <dd style="margin-left: 1.5em" id="section-5.1-3.8">
+            <p id="section-5.1-3.8.1"><span class="bcp14">REQUIRED</span> when the anchor is <code>none</code>, and ignored otherwise. Where the
 administrator's user agent returns, and an opaque value bound to the
-administrator's session at the App Role (<a href="#no-anchor" class="auto internal xref">Section 6.5</a>).<a href="#section-5.1-3.10.1" class="pilcrow">¶</a></p>
+administrator's session at the App Role (<a href="#no-anchor" class="auto internal xref">Section 6.5</a>).<a href="#section-5.1-3.8.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -1876,8 +1879,8 @@ has a Delivery Origin.<a href="#section-5.1.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
             <li id="section-5.1.1-2.4">
               <p id="section-5.1.1-2.4.1">Verify that each proposed capability is defined, that it supports
-each one that it would enable, and that the party data each needs is
-present.<a href="#section-5.1.1-2.4.1" class="pilcrow">¶</a></p>
+each one that it would enable, and that each capability object and
+<code>app</code> carry the members that the capability needs from the App Role.<a href="#section-5.1.1-2.4.1" class="pilcrow">¶</a></p>
 </li>
             <li id="section-5.1.1-2.5">
               <p id="section-5.1.1-2.5.1">Determine its own tenant as <a href="#paired-tenants" class="auto internal xref">Section 4.1</a> requires.<a href="#section-5.1.1-2.5.1" class="pilcrow">¶</a></p>
@@ -1895,10 +1898,12 @@ use the JSON format of Section 5.2 of <span>[<a href="#RFC6749" class="cite xref
 responds with HTTP status 201 and a JSON object containing:<a href="#section-5.1.1-4" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-5.1.1-5">
             <dt id="section-5.1.1-5.1">
-<code>request_uri</code>:</dt>
+<code>approval_uri</code>:</dt>
             <dd style="margin-left: 1.5em" id="section-5.1.1-5.2">
-              <p id="section-5.1.1-5.2.1">A reference to the request at the approval endpoint, which <span class="bcp14">MUST NOT</span>
-be guessable (Section 2.2 of <span>[<a href="#RFC9126" class="cite xref">RFC9126</a>]</span>).<a href="#section-5.1.1-5.2.1" class="pilcrow">¶</a></p>
+              <p id="section-5.1.1-5.2.1">A URL at the IdP Role that opens the request for an authorized
+administrator (<a href="#approval" class="auto internal xref">Section 5.2</a>), like <code>verification_uri_complete</code> in
+Section 3.2 of <span>[<a href="#RFC8628" class="cite xref">RFC8628</a>]</span>. It <span class="bcp14">MUST NOT</span> be guessable, as for
+<code>request_uri</code> in Section 2.2 of <span>[<a href="#RFC9126" class="cite xref">RFC9126</a>]</span>.<a href="#section-5.1.1-5.2.1" class="pilcrow">¶</a></p>
 </dd>
             <dd class="break"></dd>
 <dt id="section-5.1.1-5.3">
@@ -1930,25 +1935,23 @@ Anchor Connection.<a href="#section-5.1.1-6" class="pilcrow">¶</a></p>
 an administrator decides it or it expires.<a href="#section-5.2-1" class="pilcrow">¶</a></p>
 <p id="section-5.2-2">For a request with an Anchor Connection, the IdP Role makes the request
 available only to administrators of the IdP Role tenant that holds the
-resolved record, for example under that connection in its
-administrative console. The App Role can also send its administrator's
-user agent to the IdP Role's <code>tenant_pairing_approval_endpoint</code> with the
-single query parameter <code>request_uri</code>, which opens the same request. The
-IdP Role <span class="bcp14">MUST</span> ignore every other parameter at that endpoint and <span class="bcp14">MUST</span>
-display an error if the <code>request_uri</code> is unknown or expired. The browser
-carries no result back: the App Role learns the decision only by
-collection (<a href="#collection" class="auto internal xref">Section 5.3</a>). A request without an Anchor Connection is
-never listed, is reached only through the approval endpoint, and
-returns its decision through the browser (<a href="#no-anchor" class="auto internal xref">Section 6.5</a>).<a href="#section-5.2-2" class="pilcrow">¶</a></p>
+resolved record, for example under that connection in its administrative
+console. The App Role can also send its administrator's user agent to
+the request's <code>approval_uri</code>, which opens the same request. The IdP Role
+<span class="bcp14">MUST</span> ignore any parameter added to that URL and <span class="bcp14">MUST</span> display an error if
+the <code>approval_uri</code> is unknown or expired. The browser carries no result
+back: the App Role learns the decision only by collection
+(<a href="#collection" class="auto internal xref">Section 5.3</a>). A request without an Anchor Connection is never
+listed, is reached only through its <code>approval_uri</code>, and returns its
+decision through the browser (<a href="#no-anchor" class="auto internal xref">Section 6.5</a>).<a href="#section-5.2-2" class="pilcrow">¶</a></p>
 <p id="section-5.2-3">The IdP Role authenticates the user and determines whether the user is
 authorized to administer the IdP Role's side of the Anchor Connection.
 It <span class="bcp14">MUST NOT</span> ask any other user to approve.<a href="#section-5.2-3" class="pilcrow">¶</a></p>
 <p id="section-5.2-4">An authorized user is shown the Anchor Connection, the App Role's Party
 Identifier, both paired tenants (<a href="#paired-tenants" class="auto internal xref">Section 4.1</a>), each proposed
-capability with the party that would enable it and each value in <code>app</code>
-that it uses (<a href="#approval-scope" class="auto internal xref">Section 4.2</a>), and whether the pairing replaces the
-anchor. The user approves a subset of the proposed capabilities, or
-declines.<a href="#section-5.2-4" class="pilcrow">¶</a></p>
+capability with the party that would enable it and each value that it
+uses from <code>app</code> and from its object (<a href="#approval-scope" class="auto internal xref">Section 4.2</a>). The user
+approves a subset of the proposed capabilities, or declines.<a href="#section-5.2-4" class="pilcrow">¶</a></p>
 <p id="section-5.2-5">The IdP Role <span class="bcp14">MAY</span> approve without asking when a policy that an IdP Role
 administrator recorded before the request covers the Anchor Connection,
 the App Role, and every capability approved.<a href="#section-5.2-5" class="pilcrow">¶</a></p>
@@ -1965,9 +1968,13 @@ not show that one browser visited both parties
         </h3>
 <p id="section-5.3-1">The App Role learns the decision by sending a Pairing Request with <code>op</code>
 set to <code>collect</code> and the member <code>request_jti</code>, the <code>jti</code> of its <code>create</code>
-request. It can collect at any time after <code>create</code>, no more often than
-<code>interval</code>, and again to recover a response it did not receive. Each
-<code>collect</code> has its own <code>jti</code>.<a href="#section-5.3-1" class="pilcrow">¶</a></p>
+request. Collection follows the polling of the device authorization
+grant (Sections 3.4 and 3.5 of <span>[<a href="#RFC8628" class="cite xref">RFC8628</a>]</span>), with <code>request_jti</code> in place
+of <code>device_code</code>. Because the App Role chooses that value, it can
+collect even when it did not receive the response to <code>create</code>. It can
+collect at any time after <code>create</code>, no more often than <code>interval</code>, and
+again to recover a response it did not receive. Each <code>collect</code> has its
+own <code>jti</code>.<a href="#section-5.3-1" class="pilcrow">¶</a></p>
 <p id="section-5.3-2">The IdP Role verifies that <code>iss</code> and <code>anchor</code> equal those of that
 <code>create</code> request, and returns <code>invalid_grant</code> if they do not or if it
 knows no such request. It then responds according to the request's
@@ -1996,7 +2003,7 @@ Pairing Token for a request, the IdP Role re-checks the Anchor
 Connection (<a href="#recheck" class="auto internal xref">Section 5.3.1</a>) and then enables those approved capabilities
 that it enables. Every later <code>collect</code> for that request returns a
 newly signed Pairing Token with the same <code>pairing_id</code> and
-<code>approved_capabilities</code>, and enables nothing.<a href="#section-5.3-3.8.1" class="pilcrow">¶</a></p>
+<code>capabilities</code>, and enables nothing.<a href="#section-5.3-3.8.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-5.3-3.9">Removed:</dt>
@@ -2053,9 +2060,12 @@ Role's Pairing Key and contains, in addition to the members of
 </dd>
           <dd class="break"></dd>
 <dt id="section-5.4-2.5">
-<code>approved_capabilities</code>:</dt>
+<code>capabilities</code>:</dt>
           <dd style="margin-left: 1.5em" id="section-5.4-2.6">
-            <p id="section-5.4-2.6.1"><span class="bcp14">REQUIRED</span>. The proposed capabilities that the IdP Role approved.<a href="#section-5.4-2.6.1" class="pilcrow">¶</a></p>
+            <p id="section-5.4-2.6.1"><span class="bcp14">REQUIRED</span>. JSON array of the approved capability objects. Each is the
+object from the request, unchanged, with the members added that the
+capability's definition says the IdP Role supplies, as authorization
+details are enriched in Section 7.1 of <span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>.<a href="#section-5.4-2.6.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-5.4-2.7">
@@ -2063,19 +2073,13 @@ Role's Pairing Key and contains, in addition to the members of
           <dd style="margin-left: 1.5em" id="section-5.4-2.8">
             <p id="section-5.4-2.8.1"><span class="bcp14">REQUIRED</span>. The IdP Role's party data (<a href="#party-data" class="auto internal xref">Section 4.3</a>).<a href="#section-5.4-2.8.1" class="pilcrow">¶</a></p>
 </dd>
-          <dd class="break"></dd>
-<dt id="section-5.4-2.9">
-<code>replaces_anchor</code>:</dt>
-          <dd style="margin-left: 1.5em" id="section-5.4-2.10">
-            <p id="section-5.4-2.10.1"><span class="bcp14">REQUIRED</span>. The value of <code>replaces_anchor</code> in that request, or <code>false</code>
-if it was absent.<a href="#section-5.4-2.10.1" class="pilcrow">¶</a></p>
-</dd>
         <dd class="break"></dd>
 </dl>
 <p id="section-5.4-3">The App Role <span class="bcp14">MUST</span> verify the token as in <a href="#messages" class="auto internal xref">Section 6.3</a>, and verify that
 <code>request_jti</code> names one of its <code>create</code> requests to that IdP Role, that
-<code>anchor</code> and <code>replaces_anchor</code> equal that request's, and that
-<code>approved_capabilities</code> is a subset of its <code>capabilities</code>. When the App
+<code>anchor</code> equals that request's, and that each object in <code>capabilities</code>
+has the <code>type</code> of an object in that request and repeats that object's
+members unchanged. When the App
 Role's record of the Anchor Connection holds the IdP Role's tenant, the
 App Role <span class="bcp14">MUST</span> also verify that <code>idp.tenant</code> equals it.<a href="#section-5.4-3" class="pilcrow">¶</a></p>
 <p id="section-5.4-4">The IdP Role enables the approved capabilities that it enables when it
@@ -2103,8 +2107,7 @@ it enabled for that pairing and responds with HTTP status 204, also when
 it holds no such pairing with the sender, so that a retry is harmless.<a href="#section-5.5-1" class="pilcrow">¶</a></p>
 <p id="section-5.5-2">Removing a pairing does not remove the Anchor Connection. A party that
 removes an Anchor Connection removes every pairing anchored on it,
-except a pairing whose replacement of that connection has completed
-(<a href="#replace" class="auto internal xref">Section 7.1.1</a>).<a href="#section-5.5-2" class="pilcrow">¶</a></p>
+except a pairing that still has another anchor (<a href="#replace" class="auto internal xref">Section 7.1.1</a>).<a href="#section-5.5-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="initiation">
@@ -2272,7 +2275,8 @@ exactly one active record of its own whose identifiers equal those in
 reject a request that resolves to no record or to more than one, unless
 the type is <code>none</code>. Every later message about that request or its
 pairing uses the record bound to the request, and its <code>anchor</code> <span class="bcp14">MUST</span>
-equal the request's. The members
+equal the request's, or the pairing's other anchor when it has two
+(<a href="#replace" class="auto internal xref">Section 7.1.1</a>). The members
 of <code>anchor</code> only select a record: a party's tenant is the one that
 holds the record selected (<a href="#paired-tenants" class="auto internal xref">Section 4.1</a>), and an approver at the
 IdP Role administers that tenant (<a href="#approval" class="auto internal xref">Section 5.2</a>).<a href="#section-6.1-3" class="pilcrow">¶</a></p>
@@ -2395,6 +2399,12 @@ Identifier (Section 3.9 of <span>[<a href="#RFC8725" class="cite xref">RFC8725</
 The expected sender of a <code>create</code> request is determined as
 <a href="#request-processing" class="auto internal xref">Section 5.1.1</a> describes; for any other Pairing Message, it is
 the other party of the request or pairing that the message concerns.<a href="#section-6.3-3" class="pilcrow">¶</a></p>
+<p id="section-6.3-4">The App Role does not use OAuth client authentication, such as a JWT
+(Section 2.2 of <span>[<a href="#RFC7523" class="cite xref">RFC7523</a>]</span>), for its requests. Pairing Messages flow
+in both directions, including <code>delete</code> from the IdP Role to an App Role
+that is not an authorization server, and a Pairing Token from a SAML
+identity provider is signed with its SAML key (<a href="#anchor-key-use" class="auto internal xref">Section 6.4</a>). One
+signed message format serves both directions.<a href="#section-6.3-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="anchor-key-use">
@@ -2434,16 +2444,16 @@ returns through the administrator's user agent:<a href="#section-6.5-4" class="p
 <ul class="normal">
 <li class="normal" id="section-6.5-5.1">
             <p id="section-6.5-5.1.1">The IdP Role never lists the request. The App Role sends its
-administrator's user agent to the approval endpoint with the
-<code>request_uri</code> (<a href="#approval" class="auto internal xref">Section 5.2</a>). The IdP Role <span class="bcp14">MUST</span> bind the request to a
+administrator's user agent to the request's <code>approval_uri</code>
+(<a href="#approval" class="auto internal xref">Section 5.2</a>). The IdP Role <span class="bcp14">MUST</span> bind the request to a
 tenant that the user who presents it there administers. That tenant is
 the IdP Role's side of the pairing (<a href="#paired-tenants" class="auto internal xref">Section 4.1</a>); an
 approver who administers several tenants chooses one.<a href="#section-6.5-5.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-6.5-5.2">
             <p id="section-6.5-5.2.1">The IdP Role binds and decides such a request once. If its
-<code>request_uri</code> is presented after the request has been bound to a
-tenant or decided, the IdP Role <span class="bcp14">MUST</span> display an error and <span class="bcp14">MUST NOT</span>
+<code>approval_uri</code> is opened after the request has been bound to a tenant
+or decided, the IdP Role <span class="bcp14">MUST</span> display an error and <span class="bcp14">MUST NOT</span>
 redirect or issue a code.<a href="#section-6.5-5.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-6.5-5.3">
@@ -2463,7 +2473,10 @@ session and that <code>iss</code> is the Party Identifier it sent the request
 to, and then sends <code>collect</code> with the member <code>code</code>. The IdP Role
 returns the first Pairing Token only to a <code>collect</code> that carries the
 code it issued for that request, and invalidates the code on first
-use. Later <code>collect</code> requests need no code.<a href="#section-6.5-5.5.1" class="pilcrow">¶</a></p>
+use. Later <code>collect</code> requests need no code. PKCE <span>[<a href="#RFC7636" class="cite xref">RFC7636</a>]</span> is not
+used: a party that intercepts the code cannot redeem it, because only
+a <code>collect</code> signed with the App Role's Pairing Key and naming
+<code>request_jti</code> can.<a href="#section-6.5-5.5.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-6.5-5.6">
             <p id="section-6.5-5.6.1">Because any party with a Client ID Metadata Document can send a
@@ -2479,9 +2492,6 @@ origin.<a href="#section-6.5-5.7.1" class="pilcrow">¶</a></p>
             <p id="section-6.5-5.8.1">An IdP Role that starts a pairing by initiation learns the App Role's
 Party Identifier from its administrator.<a href="#section-6.5-5.8.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-6.5-5.9">
-            <p id="section-6.5-5.9.1"><code>replaces_anchor</code> <span class="bcp14">MUST NOT</span> be <code>true</code>.<a href="#section-6.5-5.9.1" class="pilcrow">¶</a></p>
-</li>
         </ul>
 </section>
 </div>
@@ -2492,13 +2502,17 @@ Party Identifier from its administrator.<a href="#section-6.5-5.8.1" class="pilc
       <h2 id="name-using-a-pairing">
 <a href="#section-7" class="section-number selfRef">7. </a><a href="#name-using-a-pairing" class="section-name selfRef">Using a Pairing</a>
       </h2>
-<p id="section-7-1">A capability is enabled by one role for the other. The values a
-capability uses travel in the <code>idp</code> and <code>app</code> members of the Pairing
-Messages (<a href="#party-data" class="auto internal xref">Section 4.3</a>). An approval applies only to the paired
-tenants (<a href="#paired-tenants" class="auto internal xref">Section 4.1</a>), and each capability is approved on its own
-(<a href="#approval" class="auto internal xref">Section 5.2</a>). The subsections below group the capabilities by the
-service they provide and, for each, name the role that enables it and
-what that role records.<a href="#section-7-1" class="pilcrow">¶</a></p>
+<p id="section-7-1">A capability is enabled by one role for the other. Each capability in a
+Pairing Message is a JSON object whose <code>type</code> member names it, in the
+shape of an authorization details object (Section 2 of <span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>). The
+object's other members are the values that the capability's definition
+gives it, each supplied by the App Role in the request or added by the
+IdP Role in the Pairing Token. A capability also uses the identity and
+tenant members of <code>idp</code> and <code>app</code> (<a href="#party-data" class="auto internal xref">Section 4.3</a>). An approval applies
+only to the paired tenants (<a href="#paired-tenants" class="auto internal xref">Section 4.1</a>), and each capability is
+approved on its own (<a href="#approval" class="auto internal xref">Section 5.2</a>). The subsections below group the
+capabilities by the service they provide and, for each, name the role
+that enables it and what that role records.<a href="#section-7-1" class="pilcrow">¶</a></p>
 <p id="section-7-2">The following table is non-normative. It lists common uses of a
 pairing.<a href="#section-7-2" class="pilcrow">¶</a></p>
 <table class="center" id="table-3">
@@ -2605,24 +2619,34 @@ if each redirect URI has a Delivery Origin (<a href="#request-processing" class=
 </dd>
         <dd class="break"></dd>
 </dl>
-<p id="section-7.1-2">A pairing can also move an existing SAML connection to OpenID Connect
-(<a href="#replace" class="auto internal xref">Section 7.1.1</a>).<a href="#section-7.1-2" class="pilcrow">¶</a></p>
+<p id="section-7.1-2">A pairing anchored on a SAML connection can also move it to OpenID
+Connect (<a href="#replace" class="auto internal xref">Section 7.1.1</a>).<a href="#section-7.1-2" class="pilcrow">¶</a></p>
 <div id="replace">
 <section id="section-7.1.1">
-          <h4 id="name-replacing-the-anchor-connec">
-<a href="#section-7.1.1" class="section-number selfRef">7.1.1. </a><a href="#name-replacing-the-anchor-connec" class="section-name selfRef">Replacing the Anchor Connection</a>
+          <h4 id="name-moving-a-saml-connection-to">
+<a href="#section-7.1.1" class="section-number selfRef">7.1.1. </a><a href="#name-moving-a-saml-connection-to" class="section-name selfRef">Moving a SAML Connection to OpenID Connect</a>
           </h4>
-<p id="section-7.1.1-1">When <code>replaces_anchor</code> is <code>true</code>, the anchor is <code>saml2</code>, and the IdP
-Role approves both <code>oidc_client</code> and <code>oidc_issuer</code>, the new OpenID
-Connect connection replaces the SAML one. The IdP Role <span class="bcp14">MUST NOT</span> disable
-the SAML connection as a consequence of the pairing. Once cutover has
-completed (Section 9 of <span>[<a href="#SAML-MIGRATION" class="cite xref">SAML-MIGRATION</a>]</span>), removing the SAML
-connection does not remove the pairing or its approvals. Identity
-continuity, cutover and rollback, and downgrade follow Sections 8, 9,
-and 12.10 of <span>[<a href="#SAML-MIGRATION" class="cite xref">SAML-MIGRATION</a>]</span>; the <code>sub_id</code> format they rely on is
-defined in Section 3.2 of
+<p id="section-7.1.1-1">A pairing anchored on a <code>saml2</code> connection that enables both
+<code>oidc_client</code> and <code>oidc_issuer</code> creates an OpenID Connect connection
+between the same parties: the client <code>app.client_id</code> at the IdP Role and
+the issuer <code>idp.issuer</code> at the App Role. The IdP Role <span class="bcp14">MUST NOT</span> disable
+the SAML connection as a consequence of the pairing. Identity continuity
+and downgrade follow Sections 8 and 12.10 of <span>[<a href="#SAML-MIGRATION" class="cite xref">SAML-MIGRATION</a>]</span>; the
+<code>sub_id</code> format they rely on is defined in Section 3.2 of
 <span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span> and <span>[<a href="#RFC9493" class="cite xref">RFC9493</a>]</span>.<a href="#section-7.1.1-1" class="pilcrow">¶</a></p>
-<p id="section-7.1.1-2">TODO: carry those rules into this document.<a href="#section-7.1.1-2" class="pilcrow">¶</a></p>
+<p id="section-7.1.1-2">Switching sign-in to OpenID Connect, and rolling back, is the App Role's
+own decision (Section 9 of <span>[<a href="#SAML-MIGRATION" class="cite xref">SAML-MIGRATION</a>]</span>). An IdP Role
+administrator removes the SAML connection once the App Role no longer
+needs it.<a href="#section-7.1.1-2" class="pilcrow">¶</a></p>
+<p id="section-7.1.1-3">Once both capabilities are enabled, the pairing has two anchors: the
+SAML connection and the OpenID Connect connection it created. A Pairing
+Message about the pairing can name either as its <code>anchor</code>, and the
+recipient verifies it with the keys that <a href="#pairing-keys" class="auto internal xref">Section 6.2</a> gives for the
+anchor it names. A party that removes its record of one of these
+connections keeps the pairing and its approvals, and removes the
+pairing only when it has removed both (<a href="#unpair" class="auto internal xref">Section 5.5</a>).<a href="#section-7.1.1-3" class="pilcrow">¶</a></p>
+<p id="section-7.1.1-4">TODO: carry the rules of Sections 8 and 12.10 of <span>[<a href="#SAML-MIGRATION" class="cite xref">SAML-MIGRATION</a>]</span>
+into this document.<a href="#section-7.1.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2637,31 +2661,27 @@ defined in Section 3.2 of
 <code>saml_sp</code>:</dt>
           <dd style="margin-left: 1.5em" id="section-7.2-1.2">
             <p id="section-7.2-1.2.1">Enabled by the IdP Role, which records the service provider described
-at <code>app.saml_metadata_uri</code>. When the anchor is not <code>none</code>, the IdP
-Role enables it only if each <code>AssertionConsumerService</code> location in
-that metadata has a Delivery Origin.<a href="#section-7.2-1.2.1" class="pilcrow">¶</a></p>
+at its object's <code>saml_metadata_uri</code>. When the anchor is not <code>none</code>,
+the IdP Role enables it only if each <code>AssertionConsumerService</code>
+location in that metadata has a Delivery Origin.<a href="#section-7.2-1.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-7.2-1.3">
 <code>saml_idp</code>:</dt>
           <dd style="margin-left: 1.5em" id="section-7.2-1.4">
             <p id="section-7.2-1.4.1">Enabled by the App Role, which records trust in SAML assertions from
-the identity provider described at <code>idp.saml_metadata_uri</code>.<a href="#section-7.2-1.4.1" class="pilcrow">¶</a></p>
+the identity provider described at its object's <code>saml_metadata_uri</code>.<a href="#section-7.2-1.4.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
-<p id="section-7.2-2">This service uses two members of the party data (<a href="#party-data" class="auto internal xref">Section 4.3</a>):<a href="#section-7.2-2" class="pilcrow">¶</a></p>
+<p id="section-7.2-2">The objects of these capabilities have one member:<a href="#section-7.2-2" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-7.2-3">
           <dt id="section-7.2-3.1">
-<code>idp.saml_metadata_uri</code>:</dt>
+<code>saml_metadata_uri</code>:</dt>
           <dd style="margin-left: 1.5em" id="section-7.2-3.2">
-            <p id="section-7.2-3.2.1">The URL of the IdP Role's SAML metadata.<a href="#section-7.2-3.2.1" class="pilcrow">¶</a></p>
-</dd>
-          <dd class="break"></dd>
-<dt id="section-7.2-3.3">
-<code>app.saml_metadata_uri</code>:</dt>
-          <dd style="margin-left: 1.5em" id="section-7.2-3.4">
-            <p id="section-7.2-3.4.1">The URL of the App Role's SAML metadata.<a href="#section-7.2-3.4.1" class="pilcrow">¶</a></p>
+            <p id="section-7.2-3.2.1">In a <code>saml_sp</code> object, the URL of the App Role's SAML metadata,
+supplied by the App Role. In a <code>saml_idp</code> object, the URL of the IdP
+Role's SAML metadata, added by the IdP Role.<a href="#section-7.2-3.2.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -2707,8 +2727,8 @@ member is present (Section 6.4 of
           <dd style="margin-left: 1.5em" id="section-7.4-1.2">
             <p id="section-7.4-1.2.1">Enabled by the App Role, which records <code>idp.issuer</code> and its tenant
 claim as a Workload Identity Provider at <code>app.authorization_server</code>.
-The App Role registers <code>idp.issuer</code> with <code>idp.tenant_claim</code> and
-<code>idp.tenant</code> as the registration's distinguishing claim and value
+The App Role registers <code>idp.issuer</code> with its object's <code>tenant_claim</code>
+and <code>idp.tenant</code> as the registration's distinguishing claim and value
 (Section 6.3 of <span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>), for
 <code>app.tenant</code>. Because the IdP Role now knows the App Role's tenant
 identifier, it <span class="bcp14">MAY</span> carry it as <code>aud_tenant</code>, as that section permits.<a href="#section-7.4-1.2.1" class="pilcrow">¶</a></p>
@@ -2719,14 +2739,14 @@ identifier, it <span class="bcp14">MAY</span> carry it as <code>aud_tenant</code
 <span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>). It records issuer trust only;
 the keys and permissions (Sections 6.1 and 6.2 of that document) remain
 the authorization server's decision.<a href="#section-7.4-2" class="pilcrow">¶</a></p>
-<p id="section-7.4-3">This service uses one member of the party data (<a href="#party-data" class="auto internal xref">Section 4.3</a>):<a href="#section-7.4-3" class="pilcrow">¶</a></p>
+<p id="section-7.4-3">The object of this capability has one member:<a href="#section-7.4-3" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-7.4-4">
           <dt id="section-7.4-4.1">
-<code>idp.tenant_claim</code>:</dt>
+<code>tenant_claim</code>:</dt>
           <dd style="margin-left: 1.5em" id="section-7.4-4.2">
-            <p id="section-7.4-4.2.1">The name of the claim that carries <code>idp.tenant</code>, when it is not
-<code>tenant</code> (Section 6.3 of <span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>).
-Default <code>tenant</code>.<a href="#section-7.4-4.2.1" class="pilcrow">¶</a></p>
+            <p id="section-7.4-4.2.1">Added by the IdP Role. The name of the claim that carries
+<code>idp.tenant</code>, when it is not <code>tenant</code> (Section 6.3 of
+<span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>). Default <code>tenant</code>.<a href="#section-7.4-4.2.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -2749,16 +2769,9 @@ server metadata <span>[<a href="#RFC8414" class="cite xref">RFC8414</a>]</span>:
 </dd>
         <dd class="break"></dd>
 <dt id="section-8-2.3">
-<code>tenant_pairing_approval_endpoint</code>:</dt>
-        <dd style="margin-left: 1.5em" id="section-8-2.4">
-          <p id="section-8-2.4.1"><span class="bcp14">REQUIRED</span>. URL to which an administrator's user agent is sent with a
-<code>request_uri</code>.<a href="#section-8-2.4.1" class="pilcrow">¶</a></p>
-</dd>
-        <dd class="break"></dd>
-<dt id="section-8-2.5">
 <code>tenant_pairing_capabilities_supported</code>:</dt>
-        <dd style="margin-left: 1.5em" id="section-8-2.6">
-          <p id="section-8-2.6.1"><span class="bcp14">OPTIONAL</span>. JSON array of the capabilities the IdP Role supports.<a href="#section-8-2.6.1" class="pilcrow">¶</a></p>
+        <dd style="margin-left: 1.5em" id="section-8-2.4">
+          <p id="section-8-2.4.1"><span class="bcp14">OPTIONAL</span>. JSON array of the capabilities the IdP Role supports.<a href="#section-8-2.4.1" class="pilcrow">¶</a></p>
 </dd>
       <dd class="break"></dd>
 </dl>
@@ -2863,15 +2876,15 @@ policy recorded beforehand (<a href="#approval" class="auto internal xref">Secti
 <a href="#section-9.3" class="section-number selfRef">9.3. </a><a href="#name-approval-without-a-browser-" class="section-name selfRef">Approval Without a Browser Return</a>
         </h3>
 <p id="section-9.3-1">For a pairing with an Anchor Connection, the IdP Role's tenant comes
-from its own record (<a href="#anchor-reference" class="auto internal xref">Section 6.1</a>), so a <code>request_uri</code> that
+from its own record (<a href="#anchor-reference" class="auto internal xref">Section 6.1</a>), so an <code>approval_uri</code> that
 leaks lets only administrators of that tenant act on the request, and
 the App Role learns their decision by signed collection. The protocol
 gives up evidence that the administrator who started the request at
 the App Role and the one who approved it at the IdP Role used the same
-browser. Without an Anchor Connection, the user who presents the
-<code>request_uri</code> selects the IdP Role's tenant. The browser return of
+browser. Without an Anchor Connection, the user who opens the
+<code>approval_uri</code> selects the IdP Role's tenant. The browser return of
 <a href="#no-anchor" class="auto internal xref">Section 6.5</a> stops an administrator of another tenant who approves a
-leaked <code>request_uri</code> first from completing the pairing on their own,
+leaked <code>approval_uri</code> first from completing the pairing on their own,
 because the code reaches only their browser and the App Role accepts it
 only with its own administrator's <code>state</code>. It does not stop one who can
 also make the App Role administrator's browser load that callback.<a href="#section-9.3-1" class="pilcrow">¶</a></p>
@@ -2912,7 +2925,7 @@ Pairing Request, and its administrator's user agent, to an issuer it
 does not associate with the Anchor Connection, and an initiation cannot
 introduce an issuer for a <code>saml2</code> anchor. When there is no anchor, only
 the administrator's confirmation stands between the administrator and an
-attacker's approval endpoint, which can imitate the identity provider's
+attacker's approval page, which can imitate the identity provider's
 sign-in page. An issuer that the App Role's own administrator associated
 with a SAML identity provider is verified only when the Pairing Token
 arrives, after the administrator's user agent has visited it.<a href="#section-9.6-1" class="pilcrow">¶</a></p>
@@ -2979,8 +2992,7 @@ before a pairing takes effect (<a href="#recheck" class="auto internal xref">Sec
 <p id="section-11-1">TODO. Registrations expected:<a href="#section-11-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-11-2.1">
-          <p id="section-11-2.1.1">OAuth Authorization Server Metadata: <code>tenant_pairing_endpoint</code>,
-<code>tenant_pairing_approval_endpoint</code>,
+          <p id="section-11-2.1.1">OAuth Authorization Server Metadata: <code>tenant_pairing_endpoint</code> and
 <code>tenant_pairing_capabilities_supported</code>.<a href="#section-11-2.1.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-11-2.2">
@@ -2999,8 +3011,7 @@ for the <code>PairingInitiation</code> and <code>PairingClient</code> elements.<
 </li>
         <li class="normal" id="section-11-2.5">
           <p id="section-11-2.5.1">JSON Web Token Claims: <code>anchor</code>, <code>op</code>, <code>capabilities</code>,
-<code>approved_capabilities</code>, <code>pairing_id</code>, <code>request_jti</code>,
-<code>replaces_anchor</code>, <code>idp</code>, <code>app</code>.<a href="#section-11-2.5.1" class="pilcrow">¶</a></p>
+<code>pairing_id</code>, <code>request_jti</code>, <code>idp</code>, <code>app</code>.<a href="#section-11-2.5.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-11-2.6">
           <p id="section-11-2.6.1">New registries: Tenant Pairing Anchor Types and Tenant Pairing
@@ -3121,6 +3132,18 @@ Capabilities.<a href="#section-11-2.6.1" class="pilcrow">¶</a></p>
         <dd>
 <span class="refAuthor">Freed, N.</span>, <span class="refAuthor">Klensin, J.</span>, and <span class="refAuthor">T. Hansen</span>, <span class="refTitle">"Media Type Specifications and Registration Procedures"</span>, <span class="seriesInfo">BCP 13</span>, <span class="seriesInfo">RFC 6838</span>, <span class="seriesInfo">DOI 10.17487/RFC6838</span>, <time datetime="2013-01" class="refDate">January 2013</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc6838">https://www.rfc-editor.org/rfc/rfc6838</a>&gt;</span>. </dd>
 <dd class="break"></dd>
+<dt id="RFC7523">[RFC7523]</dt>
+        <dd>
+<span class="refAuthor">Jones, M.</span>, <span class="refAuthor">Campbell, B.</span>, and <span class="refAuthor">C. Mortimore</span>, <span class="refTitle">"JSON Web Token (JWT) Profile for OAuth 2.0 Client Authentication and Authorization Grants"</span>, <span class="seriesInfo">RFC 7523</span>, <span class="seriesInfo">DOI 10.17487/RFC7523</span>, <time datetime="2015-05" class="refDate">May 2015</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7523">https://www.rfc-editor.org/rfc/rfc7523</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC7636">[RFC7636]</dt>
+        <dd>
+<span class="refAuthor">Sakimura, N., Ed.</span>, <span class="refAuthor">Bradley, J.</span>, and <span class="refAuthor">N. Agarwal</span>, <span class="refTitle">"Proof Key for Code Exchange by OAuth Public Clients"</span>, <span class="seriesInfo">RFC 7636</span>, <span class="seriesInfo">DOI 10.17487/RFC7636</span>, <time datetime="2015-09" class="refDate">September 2015</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7636">https://www.rfc-editor.org/rfc/rfc7636</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC9396">[RFC9396]</dt>
+        <dd>
+<span class="refAuthor">Lodderstedt, T.</span>, <span class="refAuthor">Richer, J.</span>, and <span class="refAuthor">B. Campbell</span>, <span class="refTitle">"OAuth 2.0 Rich Authorization Requests"</span>, <span class="seriesInfo">RFC 9396</span>, <span class="seriesInfo">DOI 10.17487/RFC9396</span>, <time datetime="2023-05" class="refDate">May 2023</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9396">https://www.rfc-editor.org/rfc/rfc9396</a>&gt;</span>. </dd>
+<dd class="break"></dd>
 <dt id="RFC9493">[RFC9493]</dt>
         <dd>
 <span class="refAuthor">Backman, A., Ed.</span>, <span class="refAuthor">Scurtescu, M.</span>, and <span class="refAuthor">P. Jain</span>, <span class="refTitle">"Subject Identifiers for Security Event Tokens"</span>, <span class="seriesInfo">RFC 9493</span>, <span class="seriesInfo">DOI 10.17487/RFC9493</span>, <time datetime="2023-12" class="refDate">December 2023</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9493">https://www.rfc-editor.org/rfc/rfc9493</a>&gt;</span>. </dd>
@@ -3205,25 +3228,15 @@ apart by <code>anchor</code>, so their connections cannot anchor a pairing at
 an IdP Role that holds several of them (<a href="#anchor-reference" class="auto internal xref">Section 6.1</a>).<a href="#appendix-A-1.14.1" class="pilcrow">¶</a></p>
 </li>
         <li id="appendix-A-1.15">
-          <p id="appendix-A-1.15.1">Which keys verify later messages, such as <code>delete</code>, about a pairing
-whose replacement has completed and whose SAML connection has been
-removed (<a href="#replace" class="auto internal xref">Section 7.1.1</a>).<a href="#appendix-A-1.15.1" class="pilcrow">¶</a></p>
+          <p id="appendix-A-1.15.1">How an IdP Role tells its administrators that a request is waiting
+in its console (<a href="#approval" class="auto internal xref">Section 5.2</a>).<a href="#appendix-A-1.15.1" class="pilcrow">¶</a></p>
 </li>
         <li id="appendix-A-1.16">
-          <p id="appendix-A-1.16.1">How an IdP Role tells its administrators that a request is waiting
-in its console (<a href="#approval" class="auto internal xref">Section 5.2</a>).<a href="#appendix-A-1.16.1" class="pilcrow">¶</a></p>
-</li>
-        <li id="appendix-A-1.17">
-          <p id="appendix-A-1.17.1">The browser return of <a href="#no-anchor" class="auto internal xref">Section 6.5</a> omits PKCE because the code is
-redeemed only in a <code>collect</code> that the App Role signs and that names
-<code>request_jti</code>. Confirm that nothing else needs it.<a href="#appendix-A-1.17.1" class="pilcrow">¶</a></p>
-</li>
-        <li id="appendix-A-1.18">
-          <p id="appendix-A-1.18.1">Without an Anchor Connection, an administrator of another tenant who
-approves a leaked <code>request_uri</code> and can make the App Role
+          <p id="appendix-A-1.16.1">Without an Anchor Connection, an administrator of another tenant who
+approves a leaked <code>approval_uri</code> and can make the App Role
 administrator's browser load the callback still attaches that
 tenant (<a href="#approval-without-browser" class="auto internal xref">Section 9.3</a>). Whether the App Role should
-also show its administrator the IdP Role tenant before enabling.<a href="#appendix-A-1.18.1" class="pilcrow">¶</a></p>
+also show its administrator the IdP Role tenant before enabling.<a href="#appendix-A-1.16.1" class="pilcrow">¶</a></p>
 </li>
       </ol>
 </section>
