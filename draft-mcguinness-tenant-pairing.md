@@ -621,19 +621,17 @@ according to the request's state as {{states}} describes, with HTTP
 status 400 and the error codes of Section 3.5 of {{RFC8628}}, using
 `slow_down` when the application collects more often than `interval`.
 
-The first `collect` after approval activates the request: the identity
-provider re-checks the connection ({{recheck}}), enables the approved
-capabilities that it enables, and returns the first Pairing Token
-({{pairing-token}}). Every later `collect` returns a newly signed
-Pairing Token and enables nothing. Every Pairing Token for a request
-MUST carry the same `capabilities` and `idp`.
+The first `collect` after approval that passes the re-check
+({{recheck}}), and that carries the `code` when the request names no
+connection ({{no-connection}}), activates the request ({{states}}) and
+receives the first Pairing Token ({{pairing-token}}). Every later
+`collect` receives a newly signed Pairing Token and enables nothing.
+Every Pairing Token for a request MUST carry the same `capabilities` and
+`idp`.
 
 The identity provider MUST keep the state of a request for as long as
 its pairing exists, so that the application can recover the Pairing
-Token. For a request without a connection, it returns the first
-Pairing Token only to a `collect` that also carries the `code` it issued
-for that request, and answers an earlier `collect` with
-`authorization_pending` ({{no-connection}}). An approved request whose
+Token. An approved request whose
 Pairing Token is not collected before an expiry that the identity
 provider sets becomes expired, and nothing is enabled.
 
@@ -652,16 +650,18 @@ current records that:
    `saml_sp` ({{saml-sign-in}}); and
 3. it still supports each approved capability that it enables.
 
-The `collect` that activates the request is verified with the Pairing
-Key that the current record gives ({{messages}}), so a change of that
-key since `create` is also checked. The `create` request is not verified
-again: its `exp` and `jti` were checked when it arrived
+The `collect` that activates the request is verified with a Pairing Key
+that the current record gives ({{messages}}): a key that the application
+has rotated since `create` is accepted, and one that the record no
+longer gives is rejected. The `create` request is not verified again:
+its `exp` and `jti` were checked when it arrived
 ({{request-processing}}). If a check fails, the request becomes Failed
 and the identity provider responds with `invalid_grant`. If a document
 that a check needs cannot be retrieved, the request stays Approved and
-the identity provider responds with HTTP status 503. When the request
-names a connection, the identity provider records with the pairing the
-Delivery Origins it checked ({{approval-scope}}).
+the identity provider responds with `slow_down`, so that the application
+keeps polling at a longer interval (Section 3.5 of {{RFC8628}}). When
+the request names a connection, the identity provider records with the
+pairing the Delivery Origins it checked ({{approval-scope}}).
 
 Before activating, the application verifies that its own record of the
 connection still exists in the same tenant and still names the key, or
@@ -705,8 +705,8 @@ the identity provider enabled when it activated the request. When the
 application's record of the connection holds the identity provider's
 tenant, the application MUST also verify that `idp.tenant` equals it.
 
-The identity provider activates a request when it first returns a
-Pairing Token for it, rather than when its administrator approves, so
+The identity provider activates a request on collection ({{states}}),
+rather than when its administrator approves, so
 that an approval nobody collects changes nothing (Section 5.1.1 of
 {{SAML-MIGRATION}}). The application activates the request on the first
 Pairing Token that passes these checks and the re-check of {{recheck}},
@@ -753,8 +753,8 @@ Requested ({{pairing-token}}), so a removal takes effect whether the
 first.
 
 Removing a pairing does not remove the connection it was established on.
-A party that removes a connection removes every pairing based on it
-({{replace}}).
+A party that removes a connection removes every request bound to it that
+it has not activated, and every pairing based on it ({{replace}}).
 
 ## Request States {#states}
 
@@ -763,15 +763,19 @@ tables below give, for each event, the states in which it is allowed,
 the checks the party performs, the durable change to its state, and its
 response. A party MUST NOT change the state of a request except as these
 tables describe; an event in a state that its table does not list
-changes nothing.
+changes nothing. A row whose event names a condition applies before the
+plain row for that event.
 
 At the identity provider, a request is Pending until it is decided or
-expires. Activation is one change of state: it enables the approved
-capabilities that the identity provider enables and fixes every member
-of the Pairing Token except `iat`, `exp`, and `jti`, so that a `collect`
-processed at the same time as another sees the request either Approved
-or Active, never between the two. Declined, Expired, Failed, and Removed
-are final.
+expires. Activation enables the approved capabilities that the identity
+provider enables and fixes every member of the Pairing Token except
+`iat`, `exp`, and `jti`. The identity provider MUST enable the
+capabilities of a request at most once, also when an activation is
+interrupted and repeated, and MUST NOT return a Pairing Token for a
+request until enabling has completed. Until then the request stays
+Approved, and if it expires or is removed in that state, the identity
+provider disables whatever it had enabled for it. Declined, Expired,
+Failed, and Removed are final.
 
 | Event | In state | Checks | Change | Response |
 | --- | --- | --- | --- | --- |
@@ -779,9 +783,10 @@ are final.
 | Decision | Pending | {{approval}} | Approved or Declined | None |
 | Timeout | Pending, Approved | None | Expired | None |
 | `collect` | Pending | {{collection}} | None | `authorization_pending` |
-| `collect` | Approved | {{collection}}, {{recheck}} | Active | First Pairing Token |
+| `collect` without the `code`, no connection | Approved | {{no-connection}} | None | `authorization_pending` |
 | `collect`, re-check fails | Approved | {{recheck}} | Failed | `invalid_grant` |
-| `collect`, document unavailable | Approved | {{recheck}} | None | 503 |
+| `collect`, document unavailable or enabling incomplete | Approved | {{recheck}} | None | `slow_down` |
+| `collect` | Approved | {{collection}}, {{recheck}} | Active | First Pairing Token |
 | `collect` | Active | {{collection}} | None | Same Pairing Token, newly signed |
 | `collect` | Declined | {{collection}} | None | `access_denied` |
 | `collect` | Expired | {{collection}} | None | `expired_token` |
