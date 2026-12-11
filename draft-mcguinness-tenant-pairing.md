@@ -237,7 +237,8 @@ Delivery Origin:
 Pairing Key:
 : The key a party signs Pairing Messages with, chosen by
   {{pairing-keys}} so that the other party can verify it from its own
-  record of the connection.
+  record of the connection. A `delete` is signed with a key that the
+  other party obtains from the sender's Party Identifier ({{unpair}}).
 
 Pairing Message:
 : A Pairing Request or a Pairing Token.
@@ -396,8 +397,22 @@ cover the values a capability uses differently:
   value requires a new pairing.
 
 An approval ends when its pairing is removed, including by removal of
-its connection ({{unpair}}) or, for a pairing with two connections,
-of both ({{replace}}).
+the connection it is based on ({{unpair}}, {{replace}}).
+
+Approval fixes values, not documents. The values recorded with a pairing
+(the Party Identifiers, `idp`, `app`, the members of each capability
+object, and, when the pairing has a connection, the Delivery Origins
+that the identity provider checked at activation) stay fixed for the
+life of the pairing, and a different value requires a new pairing. A
+document that one of these values locates, such as a Client ID Metadata
+Document, SAML metadata, or the key set at an issuer's `jwks_uri`, is
+refreshed as its own specification describes, so its keys, endpoints,
+and redirect URIs can change without a new approval. A party MUST apply
+to each refreshed document the checks it applied when it enabled the
+capability, against the Delivery Origins recorded with the pairing when
+it has a connection, and MUST NOT use a refreshed document that fails
+them or that describes a different entity, such as SAML metadata with
+another `entityID`.
 
 A specification that defines a capability MUST state the role that
 enables it, what that role records and for which tenant, the values it
@@ -455,8 +470,8 @@ The application creates a pairing with a `create` request
 ({{approval}}), and the application learns the decision by collecting it
 ({{collection}}), receiving a Pairing Token once it is approved
 ({{pairing-token}}). Either party can remove the pairing ({{unpair}}).
-An administrator can also start at the identity provider
-({{initiation}}).
+{{states}} gives the state of a request at each party. An administrator
+can also start at the identity provider ({{initiation}}).
 
 ## Pairing Request {#pairing-request}
 
@@ -488,6 +503,11 @@ A `create` request contains, in addition to the members of
   Where the administrator's user agent returns, and an opaque value
   bound to the administrator's session at the application
   ({{no-connection}}).
+
+`idp_tenant`:
+: OPTIONAL, and ignored when the request names a connection. The
+  identity provider tenant that the application's administrator expects
+  to pair with ({{no-connection}}).
 
 The application's administrator MUST have approved the proposal before
 the request is sent.
@@ -553,10 +573,12 @@ administrative console. The application can also send its
 administrator's user agent to the request's `approval_uri`, which opens
 the same request. The identity provider MUST ignore any parameter added
 to that URL and MUST display an error if the `approval_uri` is unknown
-or expired. The browser carries no result back: the application learns
-the decision only by collection ({{collection}}). A request without a
-connection is never listed, is reached only through its `approval_uri`,
-and returns its decision through the browser ({{no-connection}}).
+or its request is no longer Pending ({{states}}). A decision submitted
+after the request has left Pending has no effect. The browser carries no
+result back: the application learns the decision only by collection
+({{collection}}). A request without a connection is never listed, is
+reached only through its `approval_uri`, and returns its decision
+through the browser ({{no-connection}}).
 
 The identity provider authenticates the user and determines whether the
 user is authorized to administer the identity provider's side of the
@@ -587,38 +609,28 @@ authorization grant (Sections 3.4 and 3.5 of {{RFC8628}}), with
 that value, it can collect even when it did not receive the response to
 `create`. It can collect at any time after `create`, no more often than
 `interval`, and again to recover a response it did not receive. Each
-`collect` has its own `jti`.
+`collect` has its own `jti`. Because `request_jti` names the request in
+`collect` and `delete`, the application MUST choose the `jti` of a
+`create` request so that it cannot be guessed.
 
 The identity provider verifies that `iss` and `connection` equal those
-of that `create` request, and returns `invalid_grant` if they do not or
-if it knows no such request. It then responds according to the request's
-state, with the error codes of Section 3.5 of {{RFC8628}}:
+of that `create` request, and returns `invalid_grant` if they do not, if
+it knows no such request, or, when the request names a connection, if it
+no longer holds the record bound to the request. It then responds
+according to the request's state as {{states}} describes, with HTTP
+status 400 and the error codes of Section 3.5 of {{RFC8628}}, using
+`slow_down` when the application collects more often than `interval`.
 
-Pending:
-: HTTP status 400 with `authorization_pending`, or `slow_down` if the
-  application collects more often than `interval`.
-
-Declined:
-: HTTP status 400 with `access_denied`.
-
-Expired:
-: HTTP status 400 with `expired_token`.
-
-Approved:
-: The Pairing Token ({{pairing-token}}). Before returning the first
-  Pairing Token for a request, the identity provider re-checks the
-  connection ({{recheck}}) and then enables those approved capabilities
-  that it enables. Every later `collect` for that request returns a
-  newly signed Pairing Token with the same `pairing_id` and
-  `capabilities`, and enables nothing.
-
-Removed:
-: Once the pairing has been removed ({{unpair}}), HTTP status 400 with
-  `invalid_grant`. Collection never re-enables a removed pairing.
+The first `collect` after approval activates the request: the identity
+provider re-checks the connection ({{recheck}}), enables the approved
+capabilities that it enables, and returns the first Pairing Token
+({{pairing-token}}). Every later `collect` returns a newly signed
+Pairing Token and enables nothing. Every Pairing Token for a request
+MUST carry the same `capabilities` and `idp`.
 
 The identity provider MUST keep the state of a request for as long as
-its pairing exists, so that the application can always recover the
-Pairing Token. For a request without a connection, it returns the first
+its pairing exists, so that the application can recover the Pairing
+Token. For a request without a connection, it returns the first
 Pairing Token only to a `collect` that also carries the `code` it issued
 for that request, and answers an earlier `collect` with
 `authorization_pending` ({{no-connection}}). An approved request whose
@@ -627,13 +639,33 @@ provider sets becomes expired, and nothing is enabled.
 
 ### Re-checking the Connection {#recheck}
 
-Before returning the first Pairing Token for a request, the identity
-provider repeats the checks of {{request-processing}} against its
-current record of the connection and returns `invalid_grant` if they
-fail. Before enabling any capability, the application verifies that its
-own record of the connection still exists in the same tenant and still
-names the key, or the origin of the key, it used to verify the Pairing
-Token.
+Before activating a request, the identity provider verifies against its
+current records that:
+
+1. when the request names a connection, the record bound to the request
+   still exists in the same tenant and still gives the application's
+   Party Identifier as the request's `iss` ({{pairing-keys}});
+2. when the request names a connection, each document that an approved
+   capability checks against Delivery Origins passes that check: the
+   redirect URIs of the Client ID Metadata Document for `oidc_client`
+   ({{oidc-sign-in}}), and the `AssertionConsumerService` locations for
+   `saml_sp` ({{saml-sign-in}}); and
+3. it still supports each approved capability that it enables.
+
+The `collect` that activates the request is verified with the Pairing
+Key that the current record gives ({{messages}}), so a change of that
+key since `create` is also checked. The `create` request is not verified
+again: its `exp` and `jti` were checked when it arrived
+({{request-processing}}). If a check fails, the request becomes Failed
+and the identity provider responds with `invalid_grant`. If a document
+that a check needs cannot be retrieved, the request stays Approved and
+the identity provider responds with HTTP status 503. When the request
+names a connection, the identity provider records with the pairing the
+Delivery Origins it checked ({{approval-scope}}).
+
+Before activating, the application verifies that its own record of the
+connection still exists in the same tenant and still names the key, or
+the origin of the key, it used to verify the Pairing Token.
 
 ## Pairing Token {#pairing-token}
 
@@ -642,17 +674,15 @@ A successful `collect` response has media type
 provider's Pairing Key and contains, in addition to the members of
 {{messages}}:
 
-`pairing_id`:
-: REQUIRED. Identifier of the pairing at the identity provider.
-
 `request_jti`:
 : REQUIRED. The `jti` of the `create` request that the token answers.
 
 `capabilities`:
-: REQUIRED. JSON array of the approved capability objects. Each is the
-  object from the request, unchanged, with the members added that the
-  capability's definition says the identity provider supplies, as
-  authorization details are enriched in Section 7.1 of {{RFC9396}}.
+: REQUIRED. JSON array of the approved capability objects, no two with
+  the same `type`. Each is the object from the request, unchanged, with
+  the members added that the capability's definition says the identity
+  provider supplies, as authorization details are enriched in Section
+  7.1 of {{RFC9396}}.
 
 
 `idp`:
@@ -662,36 +692,123 @@ provider's Pairing Key and contains, in addition to the members of
 
 The application MUST verify the token as in {{messages}}, and verify
 that `request_jti` names one of its `create` requests to that identity
-provider, that `connection` equals that request's, and that each object
-in `capabilities` has the `type` of an object in that request and
-repeats that object's members unchanged. When the application's record
-of the connection holds the identity provider's tenant, the application
-MUST also verify that `idp.tenant` equals it.
+provider that is still Requested ({{states}}), that `connection` equals
+that request's, that no two objects in `capabilities` have the same
+`type`, and that each object has the `type` of an object in that
+request, repeats each member of that object with an equal value, and
+adds only members that the capability's definition says the identity
+provider supplies. Values are compared as JSON values, with strings
+compared code point by code point. If a Pairing Token for a Requested
+request fails these checks or the re-check of {{recheck}}, the
+application removes the request ({{unpair}}), which also disables what
+the identity provider enabled when it activated the request. When the
+application's record of the connection holds the identity provider's
+tenant, the application MUST also verify that `idp.tenant` equals it.
 
-The identity provider enables the approved capabilities that it enables
-when it first returns a Pairing Token, rather than when its
-administrator approves, so that an approval nobody collects changes
-nothing (Section 5.1.1 of {{SAML-MIGRATION}}). The application enables
-the approved capabilities that it enables, and changes nothing when it
-receives a Pairing Token for a pairing it has already enabled. Each
-party records the `pairing_id` and the other party's Party Identifier.
+The identity provider activates a request when it first returns a
+Pairing Token for it, rather than when its administrator approves, so
+that an approval nobody collects changes nothing (Section 5.1.1 of
+{{SAML-MIGRATION}}). The application activates the request on the first
+Pairing Token that passes these checks and the re-check of {{recheck}},
+after its administrator confirms when the pairing has no connection
+({{no-connection}}). Each party records with the pairing the other
+party's Party Identifier and the `request_jti`, which together name the
+pairing, and the values that the Pairing Token carries.
 Each party MUST record the connection type with the pairing, or that it
 has none.
 
 ## Removing a Pairing {#unpair}
 
-A party that removes a pairing MUST disable the capabilities it enabled
-for it and MUST send the other party a Pairing Request whose `op` is
-`delete` and which carries `pairing_id`. It SHOULD retry until it
-receives a successful response. A party that receives a `delete`
-verifies it as in {{messages}}, responding with HTTP status 401 and
-`invalid_client` if that fails. Otherwise it disables the capabilities
-it enabled for that pairing and responds with HTTP status 204, also when
-it holds no such pairing with the sender, so that a retry is harmless.
+A party that removes a request or its pairing MUST disable the
+capabilities it enabled for it and MUST send the other party a Pairing
+Request whose `op` is `delete` and which carries `request_jti`, the
+`jti` of the `create` request. It SHOULD retry until it receives a
+successful response. The application can remove a request that is still
+Pending, which withdraws it from approval.
 
-Removing a pairing does not remove the connection. A party that
-removes a connection removes every pairing based on it,
-except a pairing that still has another connection ({{replace}}).
+The sender signs a `delete` with a key that the recipient obtains from
+the sender's Party Identifier recorded with the request, rather than
+from the connection's record: a key from the `jwks_uri` of the identity
+provider's issuer, or from the application's Client ID Metadata Document
+at its Party Identifier, or, when the application's Party Identifier is
+the client identifier of an `oidc` connection, the public key registered
+for that client ({{pairing-keys}}). A `delete` can only disable, never
+enable, so it does not need the evidence of the connection, and it still
+works after a party has removed its record of a SAML connection
+({{replace}}).
+
+The recipient looks up the request by `iss` and `request_jti`. If it
+holds that request and the request has not ended, it verifies the
+`delete` as in {{messages}} with that key, responding with HTTP status
+401 and `invalid_client` if that fails; otherwise it moves the request
+to Removed, disables the capabilities it enabled for it, and responds
+with HTTP status 204. To any other `delete` it responds with HTTP status
+204 and changes nothing, so that a retry succeeds after the recipient
+has removed or forgotten the request. Only a caller that knows the
+request's `jti` can tell these cases apart ({{collection}}).
+
+The application acts only on a Pairing Token for a request that is still
+Requested ({{pairing-token}}), so a removal takes effect whether the
+`delete` or a Pairing Token that answers an earlier `collect` arrives
+first.
+
+Removing a pairing does not remove the connection it was established on.
+A party that removes a connection removes every pairing based on it
+({{replace}}).
+
+## Request States {#states}
+
+A request has a state at each party from `create` until it ends. The
+tables below give, for each event, the states in which it is allowed,
+the checks the party performs, the durable change to its state, and its
+response. A party MUST NOT change the state of a request except as these
+tables describe; an event in a state that its table does not list
+changes nothing.
+
+At the identity provider, a request is Pending until it is decided or
+expires. Activation is one change of state: it enables the approved
+capabilities that the identity provider enables and fixes every member
+of the Pairing Token except `iat`, `exp`, and `jti`, so that a `collect`
+processed at the same time as another sees the request either Approved
+or Active, never between the two. Declined, Expired, Failed, and Removed
+are final.
+
+| Event | In state | Checks | Change | Response |
+| --- | --- | --- | --- | --- |
+| `create` | None | {{request-processing}} | Pending | 201 |
+| Decision | Pending | {{approval}} | Approved or Declined | None |
+| Timeout | Pending, Approved | None | Expired | None |
+| `collect` | Pending | {{collection}} | None | `authorization_pending` |
+| `collect` | Approved | {{collection}}, {{recheck}} | Active | First Pairing Token |
+| `collect`, re-check fails | Approved | {{recheck}} | Failed | `invalid_grant` |
+| `collect`, document unavailable | Approved | {{recheck}} | None | 503 |
+| `collect` | Active | {{collection}} | None | Same Pairing Token, newly signed |
+| `collect` | Declined | {{collection}} | None | `access_denied` |
+| `collect` | Expired | {{collection}} | None | `expired_token` |
+| `collect` | Failed, Removed, or none | None | None | `invalid_grant` |
+| Removal or `delete` | Pending, Approved, Active | {{unpair}} | Removed, disabling if Active | 204 to a `delete` |
+{: title="Request States at the Identity Provider"}
+
+At the application, a request is Requested from `create` until it is
+activated or ends. A Pairing Token for a request without a connection
+waits in Confirming for the administrator ({{no-connection}}). Ended and
+Removed are final; Ended is a request that the identity provider
+declined or let expire.
+
+| Event | In state | Checks | Change | Response |
+| --- | --- | --- | --- | --- |
+| Pairing Token | Requested | {{pairing-token}}, {{recheck}} | Active, or Confirming without a connection | None |
+| Pairing Token, checks fail | Requested | {{pairing-token}}, {{recheck}} | Removed; sends `delete` | None |
+| Confirmation | Confirming | {{no-connection}} | Active | None |
+| Decline, timeout, or `idp_tenant` mismatch | Confirming | {{no-connection}} | Removed; sends `delete` | None |
+| `access_denied` or `expired_token` | Requested | None | Ended | None |
+| `invalid_grant` | Requested | None | Removed; sends `delete` | None |
+| Removal or `delete` | Requested, Confirming, Active | {{unpair}} | Removed, disabling if Active | 204 to a `delete` |
+{: title="Request States at the Application"}
+
+The application sends `delete` after `invalid_grant` because the
+identity provider can hold a request Active after removing the record
+it was bound to ({{replace}}).
 
 ## Starting a Pairing at the Identity Provider {#initiation}
 
@@ -805,11 +922,13 @@ identifiers equal those in `connection`, using simple string comparison
 location. It MUST reject a request whose `connection` resolves to no
 record or to more than one. A pairing without a connection omits the
 member ({{no-connection}}). Every later message about that request or
-its pairing uses the record bound to the request, and its `connection`
-MUST equal the request's, or the pairing's other connection when it has
-two ({{replace}}). The recipient MUST reject a later message that omits
-`connection` when the request carried it, or that carries it when the
-request did not. The members of `connection` only select a record: a
+its pairing MUST carry the request's `connection` unchanged, or omit it
+when the request did, also after the pairing has created another
+connection ({{replace}}): the request's connection stays the record of
+how the pairing was established. The recipient MUST reject a later
+message that does not. A `collect` and a Pairing Token are verified with
+the record bound to the request, and a `delete` as {{unpair}}
+describes. The members of `connection` only select a record: a
 party's tenant is the one that holds the record selected
 ({{paired-tenants}}), and an approver at the identity provider
 administers that tenant ({{approval}}).
@@ -844,15 +963,18 @@ Origin. A document that merely has a Delivery Origin is not
 designated.
 
 A party MUST verify a Pairing Message only with a key it obtained as
-this section describes. It MUST NOT use any other key, key location, or
-certificate, whether carried in the message, in a JWS header, or in
-discovery output other than the designation above.
+this section describes, or, for a `delete`, as {{unpair}} describes. It
+MUST NOT use any other key, key location, or certificate, whether
+carried in the message, in a JWS header, or in discovery output other
+than the designation above.
 
 The identity provider's Party Identifier is an OAuth issuer even when
 the connection is `saml2`. Its Pairing Messages carry that issuer as
 `iss` and the SAML entity identifier in `connection`, and the
-application verifies them with the key it holds for that entity
-identifier.
+application verifies its Pairing Tokens with the key it holds for that
+entity identifier. That key verifies nothing else for the pairing: a
+`delete` from the identity provider is verified with its issuer's keys
+({{unpair}}).
 
 ## Signed Pairing Messages {#messages}
 
@@ -877,12 +999,13 @@ Pairing Message contains:
 
 The recipient MUST verify `typ`, MUST reject `alg` values it does not
 expect {{RFC8725}}, and MUST verify the signature with the Pairing Key
-of {{pairing-keys}}. It MUST also verify that `iss` is the sender it
-expects (Section 3.8 of {{RFC8725}}), that `aud` is its own Party
-Identifier (Section 3.9 of {{RFC8725}}), and that `exp` has not passed.
-The expected sender of a `create` request is determined as
-{{request-processing}} describes; for any other Pairing Message, it is
-the other party of the request or pairing that the message concerns.
+of {{pairing-keys}}, or, for a `delete`, with the key of {{unpair}}. It
+MUST also verify that `iss` is the sender it expects (Section 3.8 of
+{{RFC8725}}), that `aud` is its own Party Identifier (Section 3.9 of
+{{RFC8725}}), and that `exp` has not passed. The expected sender of a
+`create` request is determined as {{request-processing}} describes; for
+any other Pairing Message, it is the other party of the request or
+pairing that the message concerns.
 
 The application does not use OAuth client authentication, such as a JWT
 (Section 2.2 of {{RFC7523}}), for its requests. Pairing Messages flow in
@@ -930,7 +1053,9 @@ decision returns through the administrator's user agent:
   ({{approval}}). The identity provider MUST bind the request to a
   tenant that the user who presents it there administers. That tenant is
   the identity provider's side of the pairing ({{paired-tenants}}); an
-  approver who administers several tenants chooses one.
+  approver who administers several tenants chooses one. When the request
+  carries `idp_tenant`, the identity provider MUST bind it only to that
+  tenant, and its Pairing Token carries `idp.tenant`.
 * The identity provider binds and decides such a request once. If its
   `approval_uri` is opened after the request has been bound to a tenant
   or decided, the identity provider MUST display an error and MUST NOT
@@ -951,6 +1076,14 @@ decision returns through the administrator's user agent:
   {{RFC7636}} is not used: a party that intercepts the code cannot
   redeem it, because only a `collect` signed with the application's
   Pairing Key and naming `request_jti` can.
+* The application MUST NOT activate the pairing until its administrator,
+  in the session that `state` belongs to, has been shown `idp.issuer`
+  and `idp.tenant` from the Pairing Token and has confirmed them. When
+  the request carried `idp_tenant`, the application first verifies that
+  `idp.tenant` equals it. If it does not, or if the administrator
+  declines or does not confirm within a time that the application sets,
+  the application removes the request ({{unpair}}), which also disables
+  what the identity provider enabled at activation.
 * Because any party with a Client ID Metadata Document can send a
   request, the identity provider SHOULD limit the rate of requests and
   the number of pending requests for each application and each tenant.
@@ -996,7 +1129,8 @@ Shared Signals, and logout are expected to be added as capabilities.
   OpenID Connect client, with the redirect URIs of its Client ID
   Metadata Document. When the pairing has a connection, the identity
   provider enables it only if each redirect URI has a Delivery Origin
-  ({{request-processing}}).
+  ({{recheck}}), and checks each refresh of the document the same way
+  ({{approval-scope}}).
 
 `oidc_issuer`:
 : Enabled by the application, which records trust in ID Tokens from
@@ -1023,13 +1157,19 @@ application's own decision (Section 9 of {{SAML-MIGRATION}}). An
 identity provider administrator removes the SAML connection once the
 application no longer needs it.
 
-Once both capabilities are enabled, the pairing has two connections: the
-SAML connection and the OpenID Connect connection it created. A Pairing
-Message about the pairing can name either as its `connection`, and the
-recipient verifies it with the keys that {{pairing-keys}} gives for the
-connection it names. A party that removes its record of one of these
-connections keeps the pairing and its approvals, and removes the
-pairing only when it has removed both ({{unpair}}).
+When both `oidc_client` and `oidc_issuer` are approved, each party's
+pairing is based on the OpenID Connect connection from the time that
+party activates it, and no longer on the SAML connection. Removing the
+SAML connection then leaves the pairing and its approvals in place, and
+removing the OpenID Connect connection removes the pairing ({{unpair}}).
+Pairing Messages about the pairing still carry the SAML connection as
+`connection` ({{connection-reference}}). Once the identity provider has
+removed its record of the SAML connection, the request can no longer be
+collected ({{collection}}); a `delete` uses neither that record nor the
+SAML key, so either party can still remove the pairing ({{unpair}}).
+When only one of the two capabilities is approved, no OpenID Connect
+connection is created and the pairing stays based on the SAML
+connection.
 
 TODO: carry the rules of Sections 8 and 12.10 of {{SAML-MIGRATION}}
 into this document.
@@ -1041,7 +1181,8 @@ into this document.
   described at its object's `saml_metadata_uri`. When the pairing has a
   connection, the identity provider enables it only if each
   `AssertionConsumerService` location in that metadata has a Delivery
-  Origin.
+  Origin ({{recheck}}), and checks each refresh of the metadata the same
+  way ({{approval-scope}}).
 
 `saml_idp`:
 : Enabled by the application, which records trust in SAML assertions
@@ -1173,7 +1314,8 @@ Every key a party relies on is named by its own record of the
 connection, or published in a document that this record or the operator
 of a Delivery Origin designates, and is never taken from the message,
 other discovery output, or a JWS header ({{pairing-keys}}). Pairings
-without a connection are the exception ({{no-connection}}).
+without a connection are the exception ({{no-connection}}), and so is a
+`delete`, which can only disable ({{unpair}}).
 
 ## Verification Is Not Approval
 
@@ -1195,9 +1337,15 @@ the `approval_uri` selects the identity provider's tenant. The browser
 return of {{no-connection}} stops an administrator of another tenant who
 approves a leaked `approval_uri` first from completing the pairing on
 their own, because the code reaches only their browser and the
-application accepts it only with its own administrator's `state`. It
-does not stop one who can also make the application administrator's
-browser load that callback.
+application accepts it only with its own administrator's `state`.
+Against one who can also make the application administrator's browser
+load that callback, what remains is the application's administrator, who
+confirms the identity provider tenant before the application activates
+the pairing ({{no-connection}}). The same confirmation, or the identity
+provider's binding to `idp_tenant`, keeps a request from being bound to
+another tenant because the administrator's browser was signed in to it
+at the identity provider, for example through login cross-site request
+forgery.
 
 ## Connection Key Confinement
 
@@ -1279,7 +1427,7 @@ TODO. Registrations expected:
 * Media Types {{RFC6838}}: `application/pairing-request+jwt` and
   `application/pairing+jwt`.
 * JSON Web Token Claims: `connection`, `op`, `capabilities`,
-  `pairing_id`, `request_jti`, `idp`, `app`.
+  `request_jti`, `idp_tenant`, `idp`, `app`.
 * New registries: Tenant Pairing Connection Types and Tenant Pairing
   Capabilities.
 
@@ -1327,11 +1475,6 @@ TODO. Registrations expected:
     ({{connection-reference}}).
 15. How an identity provider tells its administrators that a request is
     waiting in its console ({{approval}}).
-16. Without a connection, an administrator of another tenant who
-    approves a leaked `approval_uri` and can make the application
-    administrator's browser load the callback still attaches that tenant
-    ({{approval-without-browser}}). Whether the application should also
-    show its administrator the identity provider tenant before enabling.
 
 # Acknowledgments
 {:numbered="false"}
