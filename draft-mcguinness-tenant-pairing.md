@@ -613,29 +613,43 @@ that value, it can collect even when it did not receive the response to
 `collect` and `delete`, the application MUST choose the `jti` of a
 `create` request so that it cannot be guessed.
 
-The identity provider verifies that `iss` and `connection` equal those
-of that `create` request, and returns `invalid_grant` if they do not, if
-it knows no such request, or, when the request names a connection, if it
-no longer holds the record bound to the request. It then responds
+The identity provider looks up the request by `iss` and `request_jti`,
+and returns `invalid_grant` if it knows no such request. A request in a
+final state receives the response that {{states}} gives it, without
+verification. An Active request whose connection the identity provider
+no longer holds as an active record receives `invalid_grant` and stays
+Active ({{replace}}). Otherwise the identity provider verifies the
+`collect` as in {{messages}}, with the Pairing Key that the record bound
+to the request gives even when that record is no longer active, and
+returns `invalid_grant` if `connection` does not equal that of the
+`create` request. If the `collect` does not verify, it responds with
+HTTP status 401 and `invalid_client`. If it cannot obtain the key, for
+example because a Client ID Metadata Document cannot be retrieved and it
+holds no usable copy, it responds with `slow_down` and names the
+document in `error_description`: the `collect` is neither accepted nor
+rejected. In both cases it changes nothing and records no `code`. For an
+Approved request, a record that is no longer active fails the re-check
+({{recheck}}), which disables whatever an interrupted activation
+enabled. It then responds
 according to the request's state as {{states}} describes, with HTTP
 status 400 and the error codes of Section 3.5 of {{RFC8628}}, using
 `slow_down` when the application collects more often than `interval`.
 
-The first `collect` after approval activates the request: the identity
-provider re-checks the connection ({{recheck}}), enables the approved
-capabilities that it enables, and returns the first Pairing Token
-({{pairing-token}}). Every later `collect` returns a newly signed
-Pairing Token and enables nothing. Every Pairing Token for a request
-MUST carry the same `capabilities` and `idp`.
+Each `collect` for an Approved request attempts activation
+({{states}}). The first that passes the re-check ({{recheck}}), once the
+`code` has been presented when the request names no connection
+({{no-connection}}), and whose enabling completes, activates the request
+and receives the first Pairing Token ({{pairing-token}}). Every later
+`collect` receives a newly signed Pairing Token and enables nothing.
+Every Pairing Token for a request MUST carry the same `capabilities` and
+`idp`.
 
 The identity provider MUST keep the state of a request for as long as
 its pairing exists, so that the application can recover the Pairing
-Token. For a request without a connection, it returns the first
-Pairing Token only to a `collect` that also carries the `code` it issued
-for that request, and answers an earlier `collect` with
-`authorization_pending` ({{no-connection}}). An approved request whose
-Pairing Token is not collected before an expiry that the identity
-provider sets becomes expired, and nothing is enabled.
+Token while the identity provider holds the record bound to the request
+({{replace}}). An approved request whose Pairing Token is not collected
+before an expiry that the identity provider sets becomes expired, and
+nothing stays enabled for it.
 
 ### Re-checking the Connection {#recheck}
 
@@ -643,8 +657,9 @@ Before activating a request, the identity provider verifies against its
 current records that:
 
 1. when the request names a connection, the record bound to the request
-   still exists in the same tenant and still gives the application's
-   Party Identifier as the request's `iss` ({{pairing-keys}});
+   is still active, in the same tenant, and still gives the
+   application's Party Identifier as the request's `iss`
+   ({{pairing-keys}});
 2. when the request names a connection, each document that an approved
    capability checks against Delivery Origins passes that check: the
    redirect URIs of the Client ID Metadata Document for `oidc_client`
@@ -652,16 +667,22 @@ current records that:
    `saml_sp` ({{saml-sign-in}}); and
 3. it still supports each approved capability that it enables.
 
-The `collect` that activates the request is verified with the Pairing
-Key that the current record gives ({{messages}}), so a change of that
-key since `create` is also checked. The `create` request is not verified
-again: its `exp` and `jti` were checked when it arrived
-({{request-processing}}). If a check fails, the request becomes Failed
-and the identity provider responds with `invalid_grant`. If a document
-that a check needs cannot be retrieved, the request stays Approved and
-the identity provider responds with HTTP status 503. When the request
-names a connection, the identity provider records with the pairing the
-Delivery Origins it checked ({{approval-scope}}).
+The `collect` that activates the request is verified with a Pairing Key
+that the current record gives ({{messages}}): a key that the application
+has rotated since `create` is accepted, and one that the record no
+longer gives is rejected with HTTP status 401, which changes nothing
+({{collection}}). The `create` request is not verified again: its `exp`
+and `jti` were checked when it arrived ({{request-processing}}). If a
+check in this list fails, the request becomes Failed, the identity
+provider disables whatever it had enabled for it, and it responds with
+`invalid_grant`. If a document that a check needs cannot be retrieved,
+the request stays Approved and the identity provider responds with
+`slow_down`, so that the application keeps polling at a longer interval
+(Section 3.5 of {{RFC8628}}), and names the document in
+`error_description` (Section 5.2 of {{RFC6749}}) so that the application
+can tell its administrator. When the request names a connection, the
+identity provider records with the pairing the Delivery Origins it
+checked ({{approval-scope}}).
 
 Before activating, the application verifies that its own record of the
 connection still exists in the same tenant and still names the key, or
@@ -705,8 +726,8 @@ the identity provider enabled when it activated the request. When the
 application's record of the connection holds the identity provider's
 tenant, the application MUST also verify that `idp.tenant` equals it.
 
-The identity provider activates a request when it first returns a
-Pairing Token for it, rather than when its administrator approves, so
+The identity provider activates a request on collection ({{states}}),
+rather than when its administrator approves, so
 that an approval nobody collects changes nothing (Section 5.1.1 of
 {{SAML-MIGRATION}}). The application activates the request on the first
 Pairing Token that passes these checks and the re-check of {{recheck}},
@@ -723,8 +744,8 @@ A party that removes a request or its pairing MUST disable the
 capabilities it enabled for it and MUST send the other party a Pairing
 Request whose `op` is `delete` and which carries `request_jti`, the
 `jti` of the `create` request. It SHOULD retry until it receives a
-successful response. The application can remove a request that is still
-Pending, which withdraws it from approval.
+successful response. The application can remove a request before it is
+decided, which withdraws it from approval.
 
 The sender signs a `delete` with a key that the recipient obtains from
 the sender's Party Identifier recorded with the request, rather than
@@ -738,14 +759,15 @@ works after a party has removed its record of a SAML connection
 ({{replace}}).
 
 The recipient looks up the request by `iss` and `request_jti`. If it
-holds that request and the request has not ended, it verifies the
-`delete` as in {{messages}} with that key, responding with HTTP status
-401 and `invalid_client` if that fails; otherwise it moves the request
-to Removed, disables the capabilities it enabled for it, and responds
-with HTTP status 204. To any other `delete` it responds with HTTP status
-204 and changes nothing, so that a retry succeeds after the recipient
-has removed or forgotten the request. Only a caller that knows the
-request's `jti` can tell these cases apart ({{collection}}).
+holds that request and the request is not in a final state, it verifies
+the `delete` as in {{messages}} with that key, responding with HTTP
+status 401 and `invalid_client` if that fails; otherwise it moves the
+request to Removed, disables the capabilities it enabled for it, and
+responds with HTTP status 204. It does not send a `delete` in return. To
+any other `delete` it responds with HTTP status 204 and changes nothing,
+so that a retry succeeds after the recipient has removed or forgotten
+the request. Only a caller that knows the request's `jti` can tell these
+cases apart ({{collection}}).
 
 The application acts only on a Pairing Token for a request that is still
 Requested ({{pairing-token}}), so a removal takes effect whether the
@@ -753,57 +775,82 @@ Requested ({{pairing-token}}), so a removal takes effect whether the
 first.
 
 Removing a pairing does not remove the connection it was established on.
-A party that removes a connection removes every pairing based on it
-({{replace}}).
+A party that removes a connection MUST remove every request bound to it
+that it has not activated and that has not reached a final state, and
+every pairing based on it ({{replace}}).
 
 ## Request States {#states}
 
-A request has a state at each party from `create` until it ends. The
+A request has a state at each party from `create` until it reaches a
+final state. The
 tables below give, for each event, the states in which it is allowed,
 the checks the party performs, the durable change to its state, and its
-response. A party MUST NOT change the state of a request except as these
-tables describe; an event in a state that its table does not list
-changes nothing.
+response. A party MUST NOT change the state of a request except as this
+section describes; an event in a state that its table does not list
+changes nothing. Where several rows match an event in
+a state, the first of them in table order applies.
 
 At the identity provider, a request is Pending until it is decided or
-expires. Activation is one change of state: it enables the approved
-capabilities that the identity provider enables and fixes every member
-of the Pairing Token except `iat`, `exp`, and `jti`, so that a `collect`
-processed at the same time as another sees the request either Approved
-or Active, never between the two. Declined, Expired, Failed, and Removed
-are final.
+expires. Activation enables the approved capabilities that the identity
+provider enables and fixes every member of the Pairing Token except
+`iat`, `exp`, and `jti`. Each `collect` for an Approved request attempts
+it, resuming an activation that was interrupted. The identity provider
+MUST enable the capabilities of a request at most once, also when an
+activation is interrupted and repeated, and MUST NOT return a Pairing
+Token for a request until enabling has completed. It MUST NOT enable a
+capability for a request that has left Approved, so that an interrupted
+activation cannot enable anything after the request has expired, failed,
+or been removed. When a request leaves Approved for any state other than
+Active, the identity provider disables whatever it had enabled for it.
+Declined, Expired, Failed, and Removed are final.
+
+For an Approved request without a connection, presenting the correct
+`code` is a durable change of its own. Once a `collect` has been
+verified, the identity provider records a correct `code` in it as
+presented before it matches the `collect` against the table, and keeps
+that record whatever response the `collect` receives, including
+`slow_down` for collecting more often than `interval`. The `collect`
+that presents the code can therefore also activate the request.
 
 | Event | In state | Checks | Change | Response |
 | --- | --- | --- | --- | --- |
 | `create` | None | {{request-processing}} | Pending | 201 |
+| Binding, no connection | Pending, not bound | {{no-connection}} | Pending, bound to a tenant | None |
 | Decision | Pending | {{approval}} | Approved or Declined | None |
-| Timeout | Pending, Approved | None | Expired | None |
+| Timeout | Pending, Approved | None | Expired, disabling what it enabled | None |
+| `collect`, no active record | Active | {{collection}} | None | `invalid_grant` |
+| `collect`, key unavailable | Pending, Approved, Active | {{collection}} | None | `slow_down` |
+| `collect` that fails verification | Pending, Approved, Active | {{collection}} | None | 401 `invalid_client` |
 | `collect` | Pending | {{collection}} | None | `authorization_pending` |
+| `collect` with a wrong or expired `code`, no connection | Approved, `code` not presented | {{no-connection}} | Failed | `invalid_grant` |
+| `collect` without the `code`, no connection | Approved, `code` not presented | {{no-connection}} | None | `authorization_pending` |
+| `collect`, re-check fails | Approved | {{recheck}} | Failed, disabling what it enabled | `invalid_grant` |
+| `collect`, document unavailable or enabling cannot complete | Approved | {{recheck}} | None | `slow_down` |
 | `collect` | Approved | {{collection}}, {{recheck}} | Active | First Pairing Token |
-| `collect`, re-check fails | Approved | {{recheck}} | Failed | `invalid_grant` |
-| `collect`, document unavailable | Approved | {{recheck}} | None | 503 |
 | `collect` | Active | {{collection}} | None | Same Pairing Token, newly signed |
 | `collect` | Declined | {{collection}} | None | `access_denied` |
 | `collect` | Expired | {{collection}} | None | `expired_token` |
 | `collect` | Failed, Removed, or none | None | None | `invalid_grant` |
-| Removal or `delete` | Pending, Approved, Active | {{unpair}} | Removed, disabling if Active | 204 to a `delete` |
+| Removal | Pending, Approved, Active | {{unpair}} | Removed, disabling what it enabled; sends `delete` | None |
+| `delete` | Pending, Approved, Active | {{unpair}} | Removed, disabling what it enabled | 204 |
 {: title="Request States at the Identity Provider"}
 
 At the application, a request is Requested from `create` until it is
-activated or ends. A Pairing Token for a request without a connection
-waits in Confirming for the administrator ({{no-connection}}). Ended and
-Removed are final; Ended is a request that the identity provider
-declined or let expire.
+activated or reaches a final state. A Pairing Token for a request
+without a connection waits in Confirming for the administrator
+({{no-connection}}). Ended and Removed are final; Ended is a request
+that the identity provider declined or let expire.
 
 | Event | In state | Checks | Change | Response |
 | --- | --- | --- | --- | --- |
-| Pairing Token | Requested | {{pairing-token}}, {{recheck}} | Active, or Confirming without a connection | None |
 | Pairing Token, checks fail | Requested | {{pairing-token}}, {{recheck}} | Removed; sends `delete` | None |
+| Pairing Token | Requested | {{pairing-token}}, {{recheck}} | Active, or Confirming without a connection | None |
 | Confirmation | Confirming | {{no-connection}} | Active | None |
 | Decline, timeout, or `idp_tenant` mismatch | Confirming | {{no-connection}} | Removed; sends `delete` | None |
 | `access_denied` or `expired_token` | Requested | None | Ended | None |
 | `invalid_grant` | Requested | None | Removed; sends `delete` | None |
-| Removal or `delete` | Requested, Confirming, Active | {{unpair}} | Removed, disabling if Active | 204 to a `delete` |
+| Removal | Requested, Confirming, Active | {{unpair}} | Removed, disabling if Active; sends `delete` | None |
+| `delete` | Requested, Confirming, Active | {{unpair}} | Removed, disabling if Active | 204 |
 {: title="Request States at the Application"}
 
 The application sends `delete` after `invalid_grant` because the
@@ -1070,9 +1117,12 @@ decision returns through the administrator's user agent:
 * The application MUST verify that `state` belongs to its
   administrator's session and that `iss` is the Party Identifier it sent
   the request to, and then sends `collect` with the member `code`. The
-  identity provider returns the first Pairing Token only to a `collect`
-  that carries the code it issued for that request, and invalidates the
-  code on first use. Later `collect` requests need no code. PKCE
+  identity provider activates the request only once the code it issued
+  for that request has been presented in a `collect`. It records that
+  the code was presented as {{states}} describes, so that a `collect`
+  answered with `slow_down` still counts as presenting it, and accepts
+  it only once. Later `collect` requests need no code. A wrong code, or
+  one presented after it expired, fails the request ({{states}}). PKCE
   {{RFC7636}} is not used: a party that intercepts the code cannot
   redeem it, because only a `collect` signed with the application's
   Pairing Key and naming `request_jti` can.
@@ -1293,11 +1343,16 @@ the identity provider's SAML metadata.
 
 The identity provider locates the application's endpoints at the
 well-known URI on a Delivery Origin from its own record of the
-connection. For a `saml2` connection whose record holds service provider
-metadata with a `PairingInitiation` element, it uses that element's
-`Location` as the initiation endpoint instead. When there is a
-connection, the identity provider MUST NOT send a user agent to an
-initiation endpoint that does not have a Delivery Origin.
+connection, or, for a pairing without a connection, on the origin of the
+application's Party Identifier ({{no-connection}}). It records that
+origin with the request when it receives `create`, and locates the
+application's `tenant_pairing_endpoint` there for every `delete` it
+sends, also after it has removed its record of the connection. For a
+`saml2` connection whose record holds service provider metadata with a
+`PairingInitiation` element, it uses that element's `Location` as the
+initiation endpoint instead. When there is a connection, the identity
+provider MUST NOT send a user agent to an initiation endpoint that does
+not have a Delivery Origin.
 
 Discovery locates endpoints and does not establish trust, with one
 exception: when the identity provider's record designates no Client ID
@@ -1475,6 +1530,11 @@ TODO. Registrations expected:
     ({{connection-reference}}).
 15. How an identity provider tells its administrators that a request is
     waiting in its console ({{approval}}).
+16. Reconciling a lost `delete`: neither party can learn whether the
+    other still holds a pairing. A `collect` answers `invalid_grant`
+    both for a removed request and for an active pairing whose original
+    connection record is gone ({{replace}}), so it cannot serve as that
+    indication.
 
 # Acknowledgments
 {:numbered="false"}
