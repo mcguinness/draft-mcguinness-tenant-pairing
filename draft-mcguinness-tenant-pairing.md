@@ -75,6 +75,10 @@ normative:
 informative:
   RFC3688:
   RFC6838:
+  RFC7523:
+  RFC7636:
+  RFC9396:
+
   RFC9493:
   I-D.carleton-workload-authz-grant:
   SAML-MIGRATION:
@@ -166,16 +170,19 @@ establish and remove one, {{anchors}} how each verifies the other, and
 
 ## Relationship to Other Work
 
-The request reference and the start at the identity provider are taken
+The approval link and the start at the identity provider are adapted
 from {{SAML-MIGRATION}}, which defines the SAML-to-OpenID-Connect case.
 As there, the application sends the request and the identity provider
 approves it, whichever side an administrator starts from. Unlike that
 document, the browser does not carry the decision back for a pairing
 with an Anchor Connection: the application collects it with signed
 requests, so an identity provider administrator can approve in the
-identity provider's own console at any time. This document also
-generalizes the anchor (any federation connection) and the outcome (any
-registered capability).
+identity provider's own console at any time. This
+document also generalizes the anchor (any federation connection) and the
+outcome (any registered capability). Collection follows the polling of
+the OAuth device authorization grant {{RFC8628}}, and each capability is
+a JSON object in the shape of an OAuth authorization details object
+{{RFC9396}}.
 
 The application identifies itself with a Client ID Metadata Document
 {{I-D.ietf-oauth-client-id-metadata-document}}. The Identity Assertion
@@ -253,8 +260,8 @@ Approval:
   administrator approved.
 
 Proposal:
-: The capabilities that a `create` request asks to enable, on either
-  side, with the party data they use ({{pairing-request}}).
+: The capability objects that a `create` request asks to enable, on
+  either side ({{pairing-request}}).
 
 # Overview
 
@@ -265,7 +272,7 @@ Proposal:
      | (2) create (signed)                   |               |
      |-------------------------------------->|               |
      |            (3) resolve anchor, verify |               |
-     | (4) request_uri, interval             |               |
+     | (4) approval_uri, interval            |               |
      |<--------------------------------------|               |
      |                                       |  (5) approve  |
      |                                       |<--------------|
@@ -290,12 +297,11 @@ the proposal is accepting ID-JAGs:
    which also fixes its tenant, and verifies the request with a key that
    record names or designates ({{pairing-keys}}).
 4. The IdP Role holds the request for the administrators of the tenant
-   that holds that record, and returns a `request_uri` and a collection
-   interval.
+   that holds that record, and returns an `approval_uri` and a
+   collection interval.
 5. One of those administrators approves all or some of the proposed
-   capabilities, or declines, in the IdP Role's console or at its
-   approval endpoint, to which the App Role can link with the
-   `request_uri` ({{approval}}).
+   capabilities, or declines, in the IdP Role's console or at the
+   `approval_uri`, to which the App Role can link ({{approval}}).
 6. The App Role collects the decision with signed requests
    ({{collection}}).
 7. On the first collection after approval, the IdP Role re-checks the
@@ -377,17 +383,20 @@ The two administrators approve at different times, so their approvals
 cover the values a capability uses differently:
 
 * An IdP Role administrator approves after seeing the request. The
-  values in `app` that a capability uses are named in that approval: the
-  approval screen shows each of them ({{approval}}).
+  values that a capability uses from `app` and from its object in the
+  request are named in that approval: the approval screen shows each of
+  them ({{approval}}).
 * An App Role administrator approves the proposal before the IdP Role's
   values exist. Proposing a capability that the App Role enables
   authorizes the IdP Role to designate, for this pairing only, the
-  values that the capability takes from `idp`. The App Role records the
+  values that the capability takes from `idp` and the members that the
+  IdP Role adds to its object. The App Role records the
   values it receives in the Pairing Token, and a different value
   requires a new pairing.
 
 An approval ends when its pairing is removed, including by removal of
-its Anchor Connection ({{unpair}}), except as {{replace}} says.
+its Anchor Connection ({{unpair}}) or, for a pairing with two anchors,
+of both ({{replace}}).
 
 A specification that defines a capability MUST state the role that
 enables it, what that role records and for which tenant, the values it
@@ -405,22 +414,21 @@ trust.
 
 ## Party Data {#party-data}
 
-Each party describes itself in one JSON object: the App Role in the
-`app` member of its `create` request ({{pairing-request}}), and the IdP
-Role in the `idp` member of its Pairing Token ({{pairing-token}}). The
-members that identify a party and its tenant are defined here; the
-others are defined with the service that uses them.
+Each party identifies itself and its tenant in one JSON object: the App
+Role in the `app` member of its `create` request ({{pairing-request}}),
+and the IdP Role in the `idp` member of its Pairing Token
+({{pairing-token}}). Any other value that a capability uses is a member
+of that capability's object ({{capabilities}}).
 
-| Member | Defined in |
-| --- | --- |
-| `idp.issuer`, `idp.tenant` | This section |
-| `idp.saml_metadata_uri` | {{saml-sign-in}} |
-| `idp.tenant_claim` | {{workload-grants}} |
-| `app.client_id`, `app.authorization_server`, `app.tenant` | This section |
-| `app.saml_metadata_uri` | {{saml-sign-in}} |
+| Member | Carried in | Defined in |
+| --- | --- | --- |
+| `issuer`, `tenant` | `idp` | This section |
+| `client_id`, `authorization_server`, `tenant` | `app` | This section |
+| `saml_metadata_uri` | `saml_sp` and `saml_idp` objects | {{saml-sign-in}} |
+| `tenant_claim` | `wag_issuer` object | {{workload-grants}} |
 
 `idp`:
-: JSON object with the IdP Role's data, including:
+: JSON object with the IdP Role's data, containing:
 
   * `issuer`: REQUIRED. Its Party Identifier.
   * `tenant`: its tenant identifier, the value it places in the `tenant`
@@ -429,7 +437,7 @@ others are defined with the service that uses them.
     its issuer is shared by several tenants.
 
 `app`:
-: JSON object with the App Role's data, including:
+: JSON object with the App Role's data, containing:
 
   * `client_id`: REQUIRED. Its Party Identifier.
   * `authorization_server`: the issuer identifier of its authorization
@@ -466,13 +474,12 @@ A `create` request contains, in addition to the members of
 : REQUIRED. The App Role's party data ({{party-data}}).
 
 `capabilities`:
-: REQUIRED. JSON array of the proposed capabilities: those the IdP Role
-  would enable and those the App Role would enable ({{capabilities}}).
-  MUST NOT be empty.
+: REQUIRED. JSON array of the proposal: one capability object for each
+  capability that the IdP Role or the App Role would enable, carrying
+  the members that the capability's definition says the App Role
+  supplies ({{capabilities}}). MUST NOT be empty, and MUST NOT contain
+  two objects of the same `type`.
 
-`replaces_anchor`:
-: OPTIONAL. Boolean. `true` if the new connection is to replace the
-  Anchor Connection ({{replace}}). Default `false`.
 
 `redirect_uri`, `state`:
 : REQUIRED when the anchor is `none`, and ignored otherwise. Where the
@@ -499,8 +506,8 @@ The IdP Role MUST:
    that each redirect URI in the App Role's Client ID Metadata Document
    has a Delivery Origin.
 4. Verify that each proposed capability is defined, that it supports
-   each one that it would enable, and that the party data each needs is
-   present.
+   each one that it would enable, and that each capability object and
+   `app` carry the members that the capability needs from the App Role.
 5. Determine its own tenant as {{paired-tenants}} requires.
 6. Verify that no request it retains from this App Role has the same
    `jti`.
@@ -513,9 +520,11 @@ use the JSON format of Section 5.2 of {{RFC6749}}.
 Otherwise the IdP Role holds the request for approval ({{approval}}) and
 responds with HTTP status 201 and a JSON object containing:
 
-`request_uri`:
-: A reference to the request at the approval endpoint, which MUST NOT
-  be guessable (Section 2.2 of {{RFC9126}}).
+`approval_uri`:
+: A URL at the IdP Role that opens the request for an authorized
+  administrator ({{approval}}), like `verification_uri_complete` in
+  Section 3.2 of {{RFC8628}}. It MUST NOT be guessable, as for
+  `request_uri` in Section 2.2 of {{RFC9126}}.
 
 `expires_in`:
 : The number of seconds until the request expires if no one decides
@@ -534,16 +543,15 @@ an administrator decides it or it expires.
 
 For a request with an Anchor Connection, the IdP Role makes the request
 available only to administrators of the IdP Role tenant that holds the
-resolved record, for example under that connection in its
-administrative console. The App Role can also send its administrator's
-user agent to the IdP Role's `tenant_pairing_approval_endpoint` with the
-single query parameter `request_uri`, which opens the same request. The
-IdP Role MUST ignore every other parameter at that endpoint and MUST
-display an error if the `request_uri` is unknown or expired. The browser
-carries no result back: the App Role learns the decision only by
-collection ({{collection}}). A request without an Anchor Connection is
-never listed, is reached only through the approval endpoint, and
-returns its decision through the browser ({{no-anchor}}).
+resolved record, for example under that connection in its administrative
+console. The App Role can also send its administrator's user agent to
+the request's `approval_uri`, which opens the same request. The IdP Role
+MUST ignore any parameter added to that URL and MUST display an error if
+the `approval_uri` is unknown or expired. The browser carries no result
+back: the App Role learns the decision only by collection
+({{collection}}). A request without an Anchor Connection is never
+listed, is reached only through its `approval_uri`, and returns its
+decision through the browser ({{no-anchor}}).
 
 The IdP Role authenticates the user and determines whether the user is
 authorized to administer the IdP Role's side of the Anchor Connection.
@@ -551,10 +559,9 @@ It MUST NOT ask any other user to approve.
 
 An authorized user is shown the Anchor Connection, the App Role's Party
 Identifier, both paired tenants ({{paired-tenants}}), each proposed
-capability with the party that would enable it and each value in `app`
-that it uses ({{approval-scope}}), and whether the pairing replaces the
-anchor. The user approves a subset of the proposed capabilities, or
-declines.
+capability with the party that would enable it and each value that it
+uses from `app` and from its object ({{approval-scope}}). The user
+approves a subset of the proposed capabilities, or declines.
 
 The IdP Role MAY approve without asking when a policy that an IdP Role
 administrator recorded before the request covers the Anchor Connection,
@@ -569,9 +576,13 @@ not show that one browser visited both parties
 
 The App Role learns the decision by sending a Pairing Request with `op`
 set to `collect` and the member `request_jti`, the `jti` of its `create`
-request. It can collect at any time after `create`, no more often than
-`interval`, and again to recover a response it did not receive. Each
-`collect` has its own `jti`.
+request. Collection follows the polling of the device authorization
+grant (Sections 3.4 and 3.5 of {{RFC8628}}), with `request_jti` in place
+of `device_code`. Because the App Role chooses that value, it can
+collect even when it did not receive the response to `create`. It can
+collect at any time after `create`, no more often than `interval`, and
+again to recover a response it did not receive. Each `collect` has its
+own `jti`.
 
 The IdP Role verifies that `iss` and `anchor` equal those of that
 `create` request, and returns `invalid_grant` if they do not or if it
@@ -594,7 +605,7 @@ Approved:
   Connection ({{recheck}}) and then enables those approved capabilities
   that it enables. Every later `collect` for that request returns a
   newly signed Pairing Token with the same `pairing_id` and
-  `approved_capabilities`, and enables nothing.
+  `capabilities`, and enables nothing.
 
 Removed:
 : Once the pairing has been removed ({{unpair}}), HTTP status 400 with
@@ -632,20 +643,23 @@ Role's Pairing Key and contains, in addition to the members of
 `request_jti`:
 : REQUIRED. The `jti` of the `create` request that the token answers.
 
-`approved_capabilities`:
-: REQUIRED. The proposed capabilities that the IdP Role approved.
+`capabilities`:
+: REQUIRED. JSON array of the approved capability objects. Each is the
+  object from the request, unchanged, with the members added that the
+  capability's definition says the IdP Role supplies, as authorization
+  details are enriched in Section 7.1 of {{RFC9396}}.
+
 
 `idp`:
 : REQUIRED. The IdP Role's party data ({{party-data}}).
 
-`replaces_anchor`:
-: REQUIRED. The value of `replaces_anchor` in that request, or `false`
-  if it was absent.
+
 
 The App Role MUST verify the token as in {{messages}}, and verify that
 `request_jti` names one of its `create` requests to that IdP Role, that
-`anchor` and `replaces_anchor` equal that request's, and that
-`approved_capabilities` is a subset of its `capabilities`. When the App
+`anchor` equals that request's, and that each object in `capabilities`
+has the `type` of an object in that request and repeats that object's
+members unchanged. When the App
 Role's record of the Anchor Connection holds the IdP Role's tenant, the
 App Role MUST also verify that `idp.tenant` equals it.
 
@@ -671,8 +685,7 @@ it holds no such pairing with the sender, so that a retry is harmless.
 
 Removing a pairing does not remove the Anchor Connection. A party that
 removes an Anchor Connection removes every pairing anchored on it,
-except a pairing whose replacement of that connection has completed
-({{replace}}).
+except a pairing that still has another anchor ({{replace}}).
 
 ## Starting a Pairing at the IdP Role {#initiation}
 
@@ -785,7 +798,8 @@ exactly one active record of its own whose identifiers equal those in
 reject a request that resolves to no record or to more than one, unless
 the type is `none`. Every later message about that request or its
 pairing uses the record bound to the request, and its `anchor` MUST
-equal the request's. The members
+equal the request's, or the pairing's other anchor when it has two
+({{replace}}). The members
 of `anchor` only select a record: a party's tenant is the one that
 holds the record selected ({{paired-tenants}}), and an approver at the
 IdP Role administers that tenant ({{approval}}).
@@ -858,6 +872,13 @@ The expected sender of a `create` request is determined as
 {{request-processing}} describes; for any other Pairing Message, it is
 the other party of the request or pairing that the message concerns.
 
+The App Role does not use OAuth client authentication, such as a JWT
+(Section 2.2 of {{RFC7523}}), for its requests. Pairing Messages flow
+in both directions, including `delete` from the IdP Role to an App Role
+that is not an authorization server, and a Pairing Token from a SAML
+identity provider is signed with its SAML key ({{anchor-key-use}}). One
+signed message format serves both directions.
+
 ## Anchor Key Use {#anchor-key-use}
 
 A SAML signing key, or any other key that a party holds for an Anchor
@@ -890,14 +911,14 @@ In this mode no record selects the IdP Role's tenant, so the decision
 returns through the administrator's user agent:
 
 * The IdP Role never lists the request. The App Role sends its
-  administrator's user agent to the approval endpoint with the
-  `request_uri` ({{approval}}). The IdP Role MUST bind the request to a
+  administrator's user agent to the request's `approval_uri`
+  ({{approval}}). The IdP Role MUST bind the request to a
   tenant that the user who presents it there administers. That tenant is
   the IdP Role's side of the pairing ({{paired-tenants}}); an
   approver who administers several tenants chooses one.
 * The IdP Role binds and decides such a request once. If its
-  `request_uri` is presented after the request has been bound to a
-  tenant or decided, the IdP Role MUST display an error and MUST NOT
+  `approval_uri` is opened after the request has been bound to a tenant
+  or decided, the IdP Role MUST display an error and MUST NOT
   redirect or issue a code.
 * The IdP Role MUST display the App Role's Party
   Identifier and state that no existing connection backs the request.
@@ -911,7 +932,10 @@ returns through the administrator's user agent:
   to, and then sends `collect` with the member `code`. The IdP Role
   returns the first Pairing Token only to a `collect` that carries the
   code it issued for that request, and invalidates the code on first
-  use. Later `collect` requests need no code.
+  use. Later `collect` requests need no code. PKCE {{RFC7636}} is not
+  used: a party that intercepts the code cannot redeem it, because only
+  a `collect` signed with the App Role's Pairing Key and naming
+  `request_jti` can.
 * Because any party with a Client ID Metadata Document can send a
   request, the IdP Role SHOULD limit the rate of requests and the
   number of pending requests for each App Role and each tenant.
@@ -920,17 +944,20 @@ returns through the administrator's user agent:
   origin.
 * An IdP Role that starts a pairing by initiation learns the App Role's
   Party Identifier from its administrator.
-* `replaces_anchor` MUST NOT be `true`.
 
 # Using a Pairing {#capabilities}
 
-A capability is enabled by one role for the other. The values a
-capability uses travel in the `idp` and `app` members of the Pairing
-Messages ({{party-data}}). An approval applies only to the paired
-tenants ({{paired-tenants}}), and each capability is approved on its own
-({{approval}}). The subsections below group the capabilities by the
-service they provide and, for each, name the role that enables it and
-what that role records.
+A capability is enabled by one role for the other. Each capability in a
+Pairing Message is a JSON object whose `type` member names it, in the
+shape of an authorization details object (Section 2 of {{RFC9396}}). The
+object's other members are the values that the capability's definition
+gives it, each supplied by the App Role in the request or added by the
+IdP Role in the Pairing Token. A capability also uses the identity and
+tenant members of `idp` and `app` ({{party-data}}). An approval applies
+only to the paired tenants ({{paired-tenants}}), and each capability is
+approved on its own ({{approval}}). The subsections below group the
+capabilities by the service they provide and, for each, name the role
+that enables it and what that role records.
 
 The following table is non-normative. It lists common uses of a
 pairing.
@@ -960,43 +987,54 @@ Shared Signals, and logout are expected to be added as capabilities.
   `idp.issuer` for sign-in. It applies the paired tenants as
   {{paired-tenants}} describes.
 
-A pairing can also move an existing SAML connection to OpenID Connect
-({{replace}}).
+A pairing anchored on a SAML connection can also move it to OpenID
+Connect ({{replace}}).
 
-### Replacing the Anchor Connection {#replace}
+### Moving a SAML Connection to OpenID Connect {#replace}
 
-When `replaces_anchor` is `true`, the anchor is `saml2`, and the IdP
-Role approves both `oidc_client` and `oidc_issuer`, the new OpenID
-Connect connection replaces the SAML one. The IdP Role MUST NOT disable
-the SAML connection as a consequence of the pairing. Once cutover has
-completed (Section 9 of {{SAML-MIGRATION}}), removing the SAML
-connection does not remove the pairing or its approvals. Identity
-continuity, cutover and rollback, and downgrade follow Sections 8, 9,
-and 12.10 of {{SAML-MIGRATION}}; the `sub_id` format they rely on is
-defined in Section 3.2 of
+A pairing anchored on a `saml2` connection that enables both
+`oidc_client` and `oidc_issuer` creates an OpenID Connect connection
+between the same parties: the client `app.client_id` at the IdP Role and
+the issuer `idp.issuer` at the App Role. The IdP Role MUST NOT disable
+the SAML connection as a consequence of the pairing. Identity continuity
+and downgrade follow Sections 8 and 12.10 of {{SAML-MIGRATION}}; the
+`sub_id` format they rely on is defined in Section 3.2 of
 {{I-D.ietf-oauth-identity-assertion-authz-grant}} and {{RFC9493}}.
 
-TODO: carry those rules into this document.
+Switching sign-in to OpenID Connect, and rolling back, is the App Role's
+own decision (Section 9 of {{SAML-MIGRATION}}). An IdP Role
+administrator removes the SAML connection once the App Role no longer
+needs it.
+
+Once both capabilities are enabled, the pairing has two anchors: the
+SAML connection and the OpenID Connect connection it created. A Pairing
+Message about the pairing can name either as its `anchor`, and the
+recipient verifies it with the keys that {{pairing-keys}} gives for the
+anchor it names. A party that removes its record of one of these
+connections keeps the pairing and its approvals, and removes the
+pairing only when it has removed both ({{unpair}}).
+
+TODO: carry the rules of Sections 8 and 12.10 of {{SAML-MIGRATION}}
+into this document.
 
 ## SAML Sign-In {#saml-sign-in}
 
 `saml_sp`:
 : Enabled by the IdP Role, which records the service provider described
-  at `app.saml_metadata_uri`. When the anchor is not `none`, the IdP
-  Role enables it only if each `AssertionConsumerService` location in
-  that metadata has a Delivery Origin.
+  at its object's `saml_metadata_uri`. When the anchor is not `none`,
+  the IdP Role enables it only if each `AssertionConsumerService`
+  location in that metadata has a Delivery Origin.
 
 `saml_idp`:
 : Enabled by the App Role, which records trust in SAML assertions from
-  the identity provider described at `idp.saml_metadata_uri`.
+  the identity provider described at its object's `saml_metadata_uri`.
 
-This service uses two members of the party data ({{party-data}}):
+The objects of these capabilities have one member:
 
-`idp.saml_metadata_uri`:
-: The URL of the IdP Role's SAML metadata.
-
-`app.saml_metadata_uri`:
-: The URL of the App Role's SAML metadata.
+`saml_metadata_uri`:
+: In a `saml_sp` object, the URL of the App Role's SAML metadata,
+  supplied by the App Role. In a `saml_idp` object, the URL of the IdP
+  Role's SAML metadata, added by the IdP Role.
 
 ## Identity Assertion JWT Authorization Grants {#assertion-grants}
 
@@ -1019,8 +1057,8 @@ This service uses two members of the party data ({{party-data}}):
 `wag_issuer`:
 : Enabled by the App Role, which records `idp.issuer` and its tenant
   claim as a Workload Identity Provider at `app.authorization_server`.
-  The App Role registers `idp.issuer` with `idp.tenant_claim` and
-  `idp.tenant` as the registration's distinguishing claim and value
+  The App Role registers `idp.issuer` with its object's `tenant_claim`
+  and `idp.tenant` as the registration's distinguishing claim and value
   (Section 6.3 of {{I-D.carleton-workload-authz-grant}}), for
   `app.tenant`. Because the IdP Role now knows the App Role's tenant
   identifier, it MAY carry it as `aud_tenant`, as that section permits.
@@ -1030,12 +1068,12 @@ Enabling `wag_issuer` is not a client registration (Section 6 of
 the keys and permissions (Sections 6.1 and 6.2 of that document) remain
 the authorization server's decision.
 
-This service uses one member of the party data ({{party-data}}):
+The object of this capability has one member:
 
-`idp.tenant_claim`:
-: The name of the claim that carries `idp.tenant`, when it is not
-  `tenant` (Section 6.3 of {{I-D.carleton-workload-authz-grant}}).
-  Default `tenant`.
+`tenant_claim`:
+: Added by the IdP Role. The name of the claim that carries
+  `idp.tenant`, when it is not `tenant` (Section 6.3 of
+  {{I-D.carleton-workload-authz-grant}}). Default `tenant`.
 
 # Discovery {#discovery}
 
@@ -1045,9 +1083,7 @@ server metadata {{RFC8414}}:
 `tenant_pairing_endpoint`:
 : REQUIRED. URL at which the IdP Role accepts Pairing Requests.
 
-`tenant_pairing_approval_endpoint`:
-: REQUIRED. URL to which an administrator's user agent is sent with a
-  `request_uri`.
+
 
 `tenant_pairing_capabilities_supported`:
 : OPTIONAL. JSON array of the capabilities the IdP Role supports.
@@ -1128,15 +1164,15 @@ policy recorded beforehand ({{approval}}).
 ## Approval Without a Browser Return {#approval-without-browser}
 
 For a pairing with an Anchor Connection, the IdP Role's tenant comes
-from its own record ({{anchor-reference}}), so a `request_uri` that
+from its own record ({{anchor-reference}}), so an `approval_uri` that
 leaks lets only administrators of that tenant act on the request, and
 the App Role learns their decision by signed collection. The protocol
 gives up evidence that the administrator who started the request at
 the App Role and the one who approved it at the IdP Role used the same
-browser. Without an Anchor Connection, the user who presents the
-`request_uri` selects the IdP Role's tenant. The browser return of
+browser. Without an Anchor Connection, the user who opens the
+`approval_uri` selects the IdP Role's tenant. The browser return of
 {{no-anchor}} stops an administrator of another tenant who approves a
-leaked `request_uri` first from completing the pairing on their own,
+leaked `approval_uri` first from completing the pairing on their own,
 because the code reaches only their browser and the App Role accepts it
 only with its own administrator's `state`. It does not stop one who can
 also make the App Role administrator's browser load that callback.
@@ -1165,7 +1201,7 @@ Pairing Request, and its administrator's user agent, to an issuer it
 does not associate with the Anchor Connection, and an initiation cannot
 introduce an issuer for a `saml2` anchor. When there is no anchor, only
 the administrator's confirmation stands between the administrator and an
-attacker's approval endpoint, which can imitate the identity provider's
+attacker's approval page, which can imitate the identity provider's
 sign-in page. An issuer that the App Role's own administrator associated
 with a SAML identity provider is verified only when the Pairing Token
 arrives, after the administrator's user agent has visited it.
@@ -1206,8 +1242,7 @@ TODO.
 
 TODO. Registrations expected:
 
-* OAuth Authorization Server Metadata: `tenant_pairing_endpoint`,
-  `tenant_pairing_approval_endpoint`,
+* OAuth Authorization Server Metadata: `tenant_pairing_endpoint` and
   `tenant_pairing_capabilities_supported`.
 * Well-Known URIs: `tenant-pairing`, whose document has the members
   `tenant_pairing_endpoint`, `client_id`,
@@ -1218,8 +1253,7 @@ TODO. Registrations expected:
 * Media Types {{RFC6838}}: `application/pairing-request+jwt` and
   `application/pairing+jwt`.
 * JSON Web Token Claims: `anchor`, `op`, `capabilities`,
-  `approved_capabilities`, `pairing_id`, `request_jti`,
-  `replaces_anchor`, `idp`, `app`.
+  `pairing_id`, `request_jti`, `idp`, `app`.
 * New registries: Tenant Pairing Anchor Types and Tenant Pairing
   Capabilities.
 
@@ -1263,16 +1297,10 @@ TODO. Registrations expected:
     `AssertionConsumerService` location across tenants cannot be told
     apart by `anchor`, so their connections cannot anchor a pairing at
     an IdP Role that holds several of them ({{anchor-reference}}).
-15. Which keys verify later messages, such as `delete`, about a pairing
-    whose replacement has completed and whose SAML connection has been
-    removed ({{replace}}).
-16. How an IdP Role tells its administrators that a request is waiting
+15. How an IdP Role tells its administrators that a request is waiting
     in its console ({{approval}}).
-17. The browser return of {{no-anchor}} omits PKCE because the code is
-    redeemed only in a `collect` that the App Role signs and that names
-    `request_jti`. Confirm that nothing else needs it.
-18. Without an Anchor Connection, an administrator of another tenant who
-    approves a leaked `request_uri` and can make the App Role
+16. Without an Anchor Connection, an administrator of another tenant who
+    approves a leaked `approval_uri` and can make the App Role
     administrator's browser load the callback still attaches that
     tenant ({{approval-without-browser}}). Whether the App Role should
     also show its administrator the IdP Role tenant before enabling.
