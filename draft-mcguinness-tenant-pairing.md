@@ -659,7 +659,9 @@ its `exp` and `jti` were checked when it arrived
 and the identity provider responds with `invalid_grant`. If a document
 that a check needs cannot be retrieved, the request stays Approved and
 the identity provider responds with `slow_down`, so that the application
-keeps polling at a longer interval (Section 3.5 of {{RFC8628}}). When
+keeps polling at a longer interval (Section 3.5 of {{RFC8628}}), and
+names the document in `error_description` (Section 5.2 of {{RFC6749}})
+so that the application can tell its administrator. When
 the request names a connection, the identity provider records with the
 pairing the Delivery Origins it checked ({{approval-scope}}).
 
@@ -763,8 +765,8 @@ tables below give, for each event, the states in which it is allowed,
 the checks the party performs, the durable change to its state, and its
 response. A party MUST NOT change the state of a request except as these
 tables describe; an event in a state that its table does not list
-changes nothing. A row whose event names a condition applies before the
-plain row for that event.
+changes nothing. Where several rows match an event in
+a state, the first of them in table order applies.
 
 At the identity provider, a request is Pending until it is decided or
 expires. Activation enables the approved capabilities that the identity
