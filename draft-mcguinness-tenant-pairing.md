@@ -98,7 +98,8 @@ informative:
 Tenant Pairing lets an identity provider and an application use an
 existing single sign-on connection to verify each other and approve
 additional identity services for a specific pair of tenants. Each
-request covers one service, which either party can withdraw separately.
+request covers one service. Withdrawing sign-in also ends services
+that depend on the connection it established.
 Examples include moving sign-in from SAML to OpenID Connect and
 accepting Identity Assertion JWT Authorization Grants or Workload
 Authorization Grants. Each party proves itself using only
@@ -205,6 +206,17 @@ connection:
 : A SAML or OpenID Connect single sign-on connection between the two
   parties, as each party has recorded it. Its type is one of the
   Connection Types in {{connection-reference}}.
+
+Enrollment:
+: A sign-in request made without an existing connection, including
+  tenant selection and confirmation ({{no-connection}}).
+
+Independently managed configuration:
+: Local configuration enabled outside a service approval, such as
+  a manually registered client. Each party checks only its own
+  configuration. Using an existing connection to verify a request
+  does not give the approval control of that connection. Partial
+  changes made for an unfinished request belong to that request.
 
 identity provider:
 : The party that asserts identities in the connection: the SAML identity
@@ -363,26 +375,32 @@ statement, bound to it by the Pairing Message signature, so a
 multi-tenant party MUST NOT let one tenant's administrator state another
 tenant's identifier.
 
-Both parties record the two tenants with the pairing and apply them to
-every capability that involves a tenant, as each service in
-{{capabilities}} describes. When the application enables `oidc_issuer`
+Each party binds the two tenants to each request and records them
+with the resulting approval. When the application enables `oidc_issuer`
 or `id_jag_issuer`, it trusts `idp.issuer` and `idp.tenant` together for
 `app.tenant` as the recipient tenant (Section 4.4.1 of
 {{I-D.ietf-oauth-identity-assertion-authz-grant}}). When `idp.tenant` is
 present, it rejects an assertion from `idp.issuer` whose tenant claim is
 absent or different.
 
-A validated assertion MUST select at most one effective service
-approval at the application. The application MUST check for ambiguity
-using the inputs of that service ({{capabilities}}) before sending the
-request when it has those inputs, and again before activation. If an
-assertion could match two approvals, the application MUST NOT send
-the new request. If the application discovers the conflict after
-sending the request, it MUST remove the new request without activating
-it ({{unpair}}).
+At each party, the inputs defined for a service ({{capabilities}})
+MUST select at most one active approval. The identity provider checks
+which approval would authorize issuance and the application checks
+which approval would authorize acceptance. Each compares the proposed
+terms with all its active approvals for that service. If an optional
+input can be absent, the remaining inputs must distinguish the
+approvals in that case. An unverified hint or the choice of a local
+record cannot distinguish two approvals.
 
-Distinct services can share the same tenants. For example, an ID Token
-and an ID-JAG are processed under different approvals.
+Each party MUST check for conflicts as soon as the inputs are known
+and again as part of activation ({{recheck}}). The application MUST
+NOT send a conflicting request. If it discovers the conflict after
+sending the request, it MUST remove that request ({{unpair}}). The
+identity provider rejects a conflict at `create` ({{request-processing}})
+or fails the re-check if the conflict arises later. At each party the
+final check and activation MUST be atomic with respect to competing
+activations. Neither party may issue or accept an assertion under an
+ambiguous approval.
 
 ## What an Approval Covers {#approval-scope}
 
@@ -390,9 +408,8 @@ The two administrators approve at different times, so their approvals
 cover the values a capability uses differently:
 
 * An identity provider administrator approves after seeing the request.
-  The values that a capability uses from `app` and from its object in
-  the request are named in that approval: the approval screen shows each
-  of them ({{approval}}).
+  The approval screen shows all values the service uses from `app`
+  and the capability objects ({{approval}}).
 * An application administrator approves the proposal before the identity
   provider's values exist. Proposing a capability that the application
   enables authorizes the identity provider to designate, for this
@@ -400,12 +417,10 @@ cover the values a capability uses differently:
   members that the identity provider adds to its object. The application
   records the values it receives in the Pairing Token.
 
-Each service approval depends on the connection on which the parties
-approved it. An approval that establishes sign-in depends on the
-connection it creates from the time each party activates it
-({{capabilities}}). Adding or switching a sign-in connection MUST NOT
-transfer any other approval. An approval ends on withdrawal or removal
-of its dependency ({{unpair}}).
+The connection that verified the request is evidence of how the
+parties established the approval. {{capabilities}} specifies which
+connection, if any, the service needs after activation. Adding or
+switching a sign-in connection MUST NOT transfer an approval to it.
 
 The Party Identifiers, `idp`, `app`, the capability objects and any
 Delivery Origins checked at activation stay fixed for the life of the
@@ -435,14 +450,15 @@ A later sign-in approval cannot change them.
 Each party identifies itself and its tenant in one JSON object: the
 application in the `app` member of its `create` request
 ({{pairing-request}}), and the identity provider in the `idp` member of
-its Pairing Token ({{pairing-token}}). Any other value that a capability
-uses is a member of that capability's object ({{capabilities}}).
+its Pairing Token ({{pairing-token}}). Other service terms appear in
+the capability objects. A service definition can specify a value in
+one object that both directions use ({{assertion-grants}}).
 
 | Member | Carried in | Defined in |
 | --- | --- | --- |
 | `issuer`, `tenant` | `idp` | This section |
 | `client_id`, `tenant` | `app` | This section |
-| `authorization_server` | `id_jag_audience` and `id_jag_issuer` objects | {{assertion-grants}} |
+| `authorization_server` | `id_jag_audience` object | {{assertion-grants}} |
 | `authorization_server` | `wag_issuer` object | {{workload-grants}} |
 | `saml_metadata_uri` | `saml_sp` and `saml_idp` objects | {{saml-sign-in}} |
 | `tenant_claim` | `wag_issuer` object | {{workload-grants}} |
@@ -467,10 +483,9 @@ uses is a member of that capability's object ({{capabilities}}).
 
 # Managing Service Approvals {#establishing}
 
-The application proposes one service per `create` request
-({{pairing-request}}). The identity provider decides the request
-({{approval}}) and the application collects the result
-({{collection}}). A successful collection returns a signed Pairing Token
+The identity provider decides the application's `create` request
+({{pairing-request}}, {{approval}}). The application collects the
+result ({{collection}}). Success returns a signed Pairing Token
 ({{pairing-token}}). Either party can remove that request or withdraw
 the resulting approval ({{unpair}}). {{states}} gives the state of
 each request at each party.
@@ -509,40 +524,33 @@ A `create` request contains, in addition to the members of
   to pair with ({{no-connection}}).
 
 The application's administrator MUST approve the entire request
-before the application sends it. The application MUST send a separate
-request with a distinct `jti` for each service. Both parties MUST
-check that the proposal contains the complete capability set of
-exactly one service. If setup would require taking control of
-independently managed configuration, the application MUST NOT send
-the request and the identity provider MUST reject it at `create`
-with `invalid_request` ({{request-processing}}).
+before the application sends it. Each `create` has a distinct `jti`.
+The application MUST NOT send a request that would take over its own
+independently managed configuration or conflict with an existing
+approval ({{paired-tenants}}).
 
 ### Request Processing {#request-processing}
 
 The identity provider MUST:
 
 1. Verify the request as in {{messages}}.
-2. Resolve the connection to one record ({{connection-reference}}).
-   Verify that `iss` and `app.client_id` equal the application's Party
-   Identifier for that record, or, when the request names no connection,
-   that `app.client_id` equals `iss`, and that the signature verifies
-   with the Pairing Key, as {{pairing-keys}} determines them. When `iss`
-   is not an identifier in that record, such as a designated Client ID
-   Metadata Document URL, this signature is what binds `iss` to the
-   counterparty.
-3. When the request names a connection and `oidc_client` is proposed,
-   verify that each redirect URI in the application's Client ID Metadata
-   Document has a Delivery Origin.
-4. Verify that the capability types form exactly one complete service
-   ({{capabilities}}), with no duplicate, missing or extra type.
-   If the request names no connection, verify that it proposes
-   sign-in ({{no-connection}}). Check support for the service and
-   verify the required members of `app` and each capability object
-   against the service definition, including any constraints across
-   objects ({{assertion-grants}}). Verify that enabling the service
-   would not take over independently managed configuration.
-5. Determine its own tenant as {{paired-tenants}} requires.
-6. Verify that no request it retains from this application has the same
+2. If the request names a connection, resolve it to one record
+   ({{connection-reference}}) and verify that `iss` and `app.client_id`
+   both equal the application's Party Identifier for that record.
+   For enrollment, verify that `app.client_id` equals `iss`. In both
+   cases verify the signature with the key specified in {{pairing-keys}}.
+3. Verify that the types form one complete, supported service
+   ({{capabilities}}), with no duplicate, missing or extra type. Check
+   the required members of `app` and the capability objects. For
+   enrollment, enforce {{no-connection}}.
+4. For sign-in, perform the document, identifier and origin checks
+   in {{oidc-sign-in}} or {{saml-sign-in}}, as applicable.
+5. Determine its tenant as {{paired-tenants}} requires. When enrollment
+   defers tenant choice, perform the tenant-specific checks at binding,
+   before asking for approval ({{no-connection}}).
+6. Check for conflicts with its own independently managed configuration
+   and active approvals ({{paired-tenants}}) using the available inputs.
+7. Verify that no request it retains from this application has the same
    `jti`.
 
 If verification of the signature fails, the identity provider responds
@@ -589,9 +597,10 @@ result back: the application learns the decision only by collection
 reached only through its `approval_uri`, and returns its decision
 through the browser ({{no-connection}}).
 
-The identity provider authenticates the user and determines whether the
-user is authorized to administer the identity provider's side of the
-connection. It MUST NOT ask any other user to approve.
+The identity provider authenticates the user and checks authority
+to administer its side of the connection or, for enrollment, to
+establish sign-in for the chosen tenant. It MUST NOT ask any other
+user to approve.
 
 An authorized user is shown the connection, the application's Party
 Identifier, both tenants, the service, the party that enables each
@@ -635,19 +644,22 @@ Otherwise the provider verifies the `collect` as in {{messages}}.
 For a request with a connection it uses the Pairing Key from the
 bound record even when that record is no longer active. For enrollment
 it uses the key from the Client ID Metadata Document ({{pairing-keys}}).
-It returns `invalid_grant` if `connection` does not equal that of the
-`create` request. If the `collect` does not verify, it responds with
+If the `collect` does not verify, the provider responds with
 HTTP status 401 and `invalid_client`. If it cannot obtain the key, for
 example because a Client ID Metadata Document cannot be retrieved and it
 holds no usable copy, it responds with `slow_down` and names the
 document in `error_description`: the `collect` is neither accepted nor
-rejected. In both cases it changes nothing and records no `code`. For an
-Approved request, a record that is no longer active fails the re-check
-({{recheck}}), which disables whatever an interrupted activation
-enabled. It then responds
-according to the request's state as {{states}} describes, with HTTP
-status 400 and the error codes of Section 3.5 of {{RFC8628}}, using
-`slow_down` when the application collects more often than `interval`.
+rejected. In both cases it changes nothing and records no `code`.
+
+After verification, if `connection` differs in presence or value from
+the original `create`, the provider returns HTTP status 400 and
+`invalid_grant` without recording a `code` or changing the request.
+For an Approved request, a record that is no longer active fails the
+re-check ({{recheck}}), which disables whatever an interrupted
+activation enabled. The provider responds according to {{states}},
+with HTTP status 400 for protocol errors and the error codes of
+Section 3.5 of {{RFC8628}}. It uses `slow_down` when the application
+collects more often than `interval`.
 
 Each `collect` for an Approved request attempts activation
 ({{states}}). The first that passes the re-check ({{recheck}}), once the
@@ -670,15 +682,19 @@ and nothing stays enabled for it.
 Before activation the identity provider MUST perform these checks
 against its current records.
 
-1. If the request names a connection, its record is still active in
-   the same tenant and still gives the application's Party Identifier
-   as the request's `iss` ({{pairing-keys}}).
-2. If the request names a connection, each redirect URI for
-   `oidc_client` ({{oidc-sign-in}}) or `AssertionConsumerService`
-   location for `saml_sp` ({{saml-sign-in}}) has a Delivery Origin
-   when the request proposes that capability.
-3. The provider still supports the complete service and can enable
-   its part without taking over independently managed configuration.
+1. If the request names a connection, verify that the record remains
+   active in the same tenant and still gives the application's Party
+   Identifier as the request's `iss` ({{pairing-keys}}).
+2. For sign-in, repeat the document, identifier and origin checks
+   of {{oidc-sign-in}} or {{saml-sign-in}}, including for enrollment.
+3. Verify continued support for the service and check for conflicts
+   with independently managed configuration and other active
+   approvals ({{paired-tenants}}).
+
+If the checks pass but earlier ID-JAGs must expire before activation
+({{assertion-grants}}), the provider leaves the request Approved and
+returns `slow_down` without enabling issuance. It repeats all checks
+on the next collection.
 
 The `collect` that activates the request is verified with a Pairing Key
 that the current record gives ({{messages}}): a key that the application
@@ -693,15 +709,17 @@ the request stays Approved and the identity provider responds with
 `slow_down`, so that the application keeps polling at a longer interval
 (Section 3.5 of {{RFC8628}}), and names the document in
 `error_description` (Section 5.2 of {{RFC6749}}) so that the application
-can tell its administrator. When the request names a connection, the
-identity provider records with the approval the Delivery Origins it
-checked ({{approval-scope}}).
+can tell its administrator. For sign-in, the identity provider records
+the verified origins with the approval ({{approval-scope}}).
 
 Before activating, the application MUST verify that its own connection
 record, when applicable, is still active in the same tenant and still
 names the key, or the origin of the key, it used to verify the Pairing
-Token. It MUST repeat the checks for ambiguity ({{paired-tenants}})
-and configuration ownership ({{pairing-request}}).
+Token. It MUST repeat the service checks, including the checks for
+ambiguity ({{paired-tenants}}) and local configuration ownership
+({{pairing-request}}). For enrollment, it performs these checks on
+receipt of the token and again at confirmation. A failed re-check
+at confirmation requires removal ({{unpair}}).
 
 ## Pairing Token {#pairing-token}
 
@@ -741,44 +759,43 @@ If a Pairing Token for a Requested request fails any check above or the
 re-check in {{recheck}}, the application MUST remove that request
 ({{unpair}}).
 
-The identity provider activates on successful collection
-({{states}}). The application activates on the first valid Pairing
-Token after the re-check and, for enrollment, administrator confirmation
-({{no-connection}}). Each party MUST record with the service approval
-the peer's Party Identifier and `request_jti`, which together name the
-approval, the approved terms, the original connection reference or its
-absence, the local connection on which the service depends, and the
-source of the peer's keys for `delete` ({{unpair}}).
+The identity provider activates on successful collection ({{states}}).
+The application activates after verifying the Pairing Token and
+performing the re-check. Enrollment also requires administrator
+confirmation ({{no-connection}}).
+
+Each party MUST identify the approval by the peer's Party Identifier
+and `request_jti`. It MUST record the agreed terms and tenants, the
+original connection reference or its absence, the connection the
+service depends on after activation, if any, and the source of the
+peer's keys for `delete` ({{unpair}}).
 
 ## Withdrawing a Service Approval {#unpair}
 
-A party can withdraw an approval or cancel a request before activation.
-It MUST disable what it enabled for that request and MUST send the
-other party a Pairing Request with `op` set to `delete` and
-`request_jti` set to the `jti` of that `create` request. It SHOULD
-retry until it receives a successful response. Each retry MUST have
-a fresh `jti` and the same `request_jti`. A party MUST preserve
-configuration still required by another approval or maintained
-independently.
+Either party can cancel a request or withdraw an approval. On local
+removal it MUST send a signed `delete` Pairing Request identifying the
+original `create` by its `jti` in `request_jti`. A `delete` MUST omit
+`connection`. The sender SHOULD retry until it receives a successful
+response, with a fresh `jti` and the same `request_jti` on each retry.
 
 The sender signs a `delete` with a key that the recipient obtains from
 the sender's Party Identifier recorded with the request, rather than
 from the connection's record: a key from the `jwks_uri` of the identity
 provider's issuer, or from the application's Client ID Metadata Document
 at its Party Identifier, or, when the application's Party Identifier is
-the client identifier of an `oidc` connection, the public key registered
-for that client ({{pairing-keys}}). A `delete` can only disable, never
-enable, so it does not need the evidence of the connection, and it still
-works after a party has removed its record of a SAML connection
-({{replace}}).
+the client identifier of an `oidc` connection with a registered key,
+that client's public key ({{pairing-keys}}). If that registration is
+removed, the provider MUST retain the verification key for `delete`
+while any request that uses it remains nonfinal. Retaining the key
+for removal confers no right to issue or accept assertions.
 
 The recipient looks up the request by `iss` and `request_jti`. If it
-holds that request and the request is not in a final state, it verifies
-the `delete` as in {{messages}} with that key, responding with HTTP
-status 401 and `invalid_client` if that fails; otherwise it moves the
-request to Removed, disables the capabilities it enabled for it, and
-responds with HTTP status 204. It does not send a `delete` in return. To
-any other `delete` it responds with HTTP status 204 and changes nothing,
+holds a nonfinal request, it ignores any `connection` member and
+verifies the `delete` as in {{messages}} with that key. If verification
+fails, it responds with HTTP status 401 and `invalid_client`. Otherwise
+it moves the request to Removed, applies the removal rules below and
+responds with HTTP status 204. For a final or unknown request it
+responds with HTTP status 204 and changes nothing,
 so that a retry succeeds after the recipient has removed or forgotten
 the request. Only a caller that knows the request's `jti` can tell these
 cases apart ({{collection}}).
@@ -788,15 +805,32 @@ Requested ({{pairing-token}}), so a removal takes effect whether the
 `delete` or a Pairing Token that answers an earlier `collect` arrives
 first.
 
-Withdrawing an approval leaves the connection used to establish it
-in place. If withdrawing sign-in removes the connection that sign-in
-created, the following rule applies to that connection too.
+The following rules apply both to local removal and to receipt of a
+verified `delete`. A party MUST disable what it enabled for the
+removed request. Withdrawing sign-in MUST remove the connection
+created by that approval. The connection used only to verify setup
+remains in place.
 
-A party that removes a connection MUST remove every nonfinal request
-bound to it that it has not activated and every active approval that
-still depends on it. It MUST leave all other approvals in place.
-To end all services in a pairing, a party withdraws each approval
-separately.
+Whenever a party removes a connection, it MUST remove:
+
+* each nonfinal request verified through that connection that it has
+  not yet activated, including any partial configuration, and
+* each active approval whose dependency in {{capabilities}} is that
+  connection, including the sign-in approval that established it.
+
+Each affected request moves to Removed once. A received `delete`
+follows the `delete` row in {{states}} for the named request and
+MUST NOT cause a reply `delete` for it. Each additional removal
+follows the local Removal row and sends a `delete` for that request.
+
+After determining all affected approvals, the party MUST preserve
+independently managed configuration and configuration needed by
+approvals that remain active. It MUST retain the means to sign and
+verify outstanding removals even when the connection is gone.
+
+For example, withdrawing OIDC sign-in ends an ID-JAG approval that
+uses the resulting OIDC connection. An ID-JAG approval on the original
+SAML connection and active workload issuer trust both survive.
 
 ## Request States {#states}
 
@@ -823,7 +857,8 @@ Declined, Expired, Failed, and Removed are final.
 
 For an Approved request without a connection, presenting the correct
 `code` is a durable change of its own. Once a `collect` has been
-verified, the identity provider records a correct `code` in it as
+verified and its `connection` checked ({{collection}}), the identity
+provider records a correct `code` in it as
 presented before it matches the `collect` against the table, and keeps
 that record whatever response the `collect` receives, including
 `slow_down` for collecting more often than `interval`. The `collect`
@@ -832,16 +867,19 @@ that presents the code can therefore also activate the request.
 | Event | In state | Checks | Change | Response |
 | --- | --- | --- | --- | --- |
 | `create` | None | {{request-processing}} | Pending | 201 |
+| Binding, conflict | Pending, not bound | {{no-connection}} | Failed | Display error |
 | Binding, no connection | Pending, not bound | {{no-connection}} | Pending, bound to a tenant | None |
 | Decision | Pending | {{approval}} | Approved or Declined | None |
 | Timeout | Pending, Approved | None | Expired, disabling what it enabled | None |
 | `collect`, named record no longer active | Active | {{collection}} | None | `invalid_grant` |
 | `collect`, key unavailable | Pending, Approved, Active | {{collection}} | None | `slow_down` |
 | `collect` that fails verification | Pending, Approved, Active | {{collection}} | None | 401 `invalid_client` |
+| `collect`, wrong `connection` | Pending, Approved, Active | {{collection}} | None | `invalid_grant` |
 | `collect` | Pending | {{collection}} | None | `authorization_pending` |
 | `collect` with a wrong or expired `code`, no connection | Approved, `code` not presented | {{no-connection}} | Failed | `invalid_grant` |
 | `collect` without the `code`, no connection | Approved, `code` not presented | {{no-connection}} | None | `authorization_pending` |
 | `collect`, re-check fails | Approved | {{recheck}} | Failed, disabling what it enabled | `invalid_grant` |
+| `collect`, awaiting ID-JAG expiry | Approved | {{assertion-grants}} | None | `slow_down` |
 | `collect`, document unavailable or enabling cannot complete | Approved | {{recheck}} | None | `slow_down` |
 | `collect` | Approved | {{collection}}, {{recheck}} | Active | First Pairing Token |
 | `collect` | Active | {{collection}} | None | Same Pairing Token, newly signed |
@@ -849,6 +887,7 @@ that presents the code can therefore also activate the request.
 | `collect` | Expired | {{collection}} | None | `expired_token` |
 | `collect` | Failed, Removed, or none | None | None | `invalid_grant` |
 | Removal | Pending, Approved, Active | {{unpair}} | Removed, disabling what it enabled; sends `delete` | None |
+| `delete`, verification fails | Pending, Approved, Active | {{unpair}} | None | 401 `invalid_client` |
 | `delete` | Pending, Approved, Active | {{unpair}} | Removed, disabling what it enabled | 204 |
 {: title="Request States at the Identity Provider"}
 
@@ -864,11 +903,13 @@ creation, declines it or lets it expire.
 | `create` rejected | Requested | {{request-processing}} | Ended | None |
 | Pairing Token, checks fail | Requested | {{pairing-token}}, {{recheck}} | Removed; sends `delete` | None |
 | Pairing Token | Requested | {{pairing-token}}, {{recheck}} | Active, or Confirming without a connection | None |
-| Confirmation | Confirming | {{no-connection}} | Active | None |
 | Decline, timeout, or `idp_tenant` mismatch | Confirming | {{no-connection}} | Removed; sends `delete` | None |
+| Confirmation, re-check fails | Confirming | {{recheck}} | Removed; sends `delete` | None |
+| Confirmation | Confirming | {{no-connection}}, {{recheck}} | Active | None |
 | `access_denied` or `expired_token` | Requested | None | Ended | None |
 | `invalid_grant` | Requested | None | Removed; sends `delete` | None |
 | Removal | Requested, Confirming, Active | {{unpair}} | Removed, disabling if Active; sends `delete` | None |
+| `delete`, verification fails | Requested, Confirming, Active | {{unpair}} | None | 401 `invalid_client` |
 | `delete` | Requested, Confirming, Active | {{unpair}} | Removed, disabling if Active | 204 |
 {: title="Request States at the Application"}
 
@@ -900,8 +941,7 @@ authorization server. Its new `create` request includes these members.
       "authorization_server": "https://new-as.payroll.example"
     },
     {
-      "type": "id_jag_issuer",
-      "authorization_server": "https://new-as.payroll.example"
+      "type": "id_jag_issuer"
     }
   ]
 }
@@ -910,9 +950,8 @@ authorization server. Its new `create` request includes these members.
 Payroll collects the new Pairing Token and activates the new approval.
 The audience of each ID-JAG selects the applicable approval
 ({{assertion-grants}}). After switching traffic, Payroll withdraws the
-old approval ({{unpair}}). The `delete` carries the original
-connection reference and sets `request_jti` to the `jti` of the old
-`create`. Retrying that `delete` cannot withdraw the new approval.
+old approval ({{unpair}}). The `delete` sets `request_jti` to the
+`jti` of the old `create`. Retrying it cannot withdraw the new approval.
 
 When the same assertion could match both approvals, {{paired-tenants}}
 precludes overlap. The administrators can withdraw the old approval
@@ -958,9 +997,10 @@ query parameters or in an auto-submitted form POST as in Section 4 of
 : OPTIONAL. The application's tenant, as the identity provider's record
   of the connection names it.
 
-`capabilities`:
-: OPTIONAL. Space-separated names of the capabilities that the identity
-  provider's administrator proposes.
+`services`:
+: OPTIONAL. Space-separated service identifiers ({{capabilities}}),
+  for example `oidc_sign_in id_jag`. The application ignores unknown
+  identifiers and offers only services it supports.
 
 Every parameter is a hint. The application:
 
@@ -983,7 +1023,7 @@ Every parameter is a hint. The application:
    connection, the application displays `iss` as unverified. If a check
    fails, the application stops.
 5. Shows an authorized administrator `iss`, the connection or that there
-   is none, its own tenant, and the proposed capabilities. It MUST NOT
+   is none, its own tenant, and the proposed services. It MUST NOT
    send a Pairing Request as a result of an initiation until that
    administrator confirms. If the user is not authorized, the
    application displays an error, or it MAY hold the initiation for an
@@ -1007,7 +1047,7 @@ is chosen by its approving administrator ({{no-connection}}).
 
 ## Connection Reference {#connection-reference}
 
-A request based on a connection carries a `connection` member. This
+A `create` based on a connection carries a `connection` member. This
 Connection Reference is a JSON object whose `type` member is one of:
 
 `saml2`:
@@ -1023,23 +1063,21 @@ Connection Reference is a JSON object whose `type` member is one of:
   {{OIDC-ENTERPRISE}}, it also contains `tenant`, with that claim's
   value.
 
-
-
 On receiving a `create` request with a `connection` member, the identity
 provider MUST resolve it to exactly one active record of its own whose
 identifiers equal those in `connection`, using simple string comparison
 (Section 6.2.1 of {{RFC3986}}); for `acs_url`, the record lists that
 location. It MUST reject a request whose `connection` resolves to no
 record or to more than one. An enrollment request omits the member
-({{no-connection}}). Every later message about that request or its
-service approval MUST carry the request's `connection` unchanged, or
-omit it when the request did, even after sign-in migration ({{replace}}).
-The recipient MUST reject a message that violates this rule. A `collect`
-and a Pairing Token are verified with the record bound to the request
-when present, and a `delete` as {{unpair}} describes. The members of
-`connection` only select a record. A party's tenant is the one
-that holds the selected record ({{paired-tenants}}). An approver at
-the identity provider administers that tenant ({{approval}}).
+({{no-connection}}). Each `collect` and Pairing Token MUST carry the
+same `connection` as the original `create`, omitting it when absent
+there. The identity provider checks this as in {{collection}} and
+the application as in {{pairing-token}}. A `delete` identifies a
+request independently of the connection ({{unpair}}).
+
+The members of `connection` only select a record. The tenant that
+holds the selected record ({{paired-tenants}}) is the one that the
+approver administers at the identity provider ({{approval}}).
 
 ## Pairing Keys {#pairing-keys}
 
@@ -1052,8 +1090,13 @@ party obtains from its own record of the connection:
 | `oidc` | A key from the `jwks_uri` of the connection's issuer | A public key registered for the connection's client; otherwise as for `saml2` |
 | No connection | A key from the `jwks_uri` of the identity provider's issuer | A key from the Client ID Metadata Document at `iss` |
 
-The designated Client ID Metadata Document of a connection is
-the first of the following that exists:
+For a connection established by a sign-in approval, the designated
+Client ID Metadata Document is the approved `app.client_id` recorded
+at activation ({{oidc-sign-in}}, {{saml-sign-in}}). A later metadata
+refresh or discovery response cannot change this designation.
+
+For other connections the designated document is the first of the
+following that exists.
 
 1. The document that the identity provider's record of the connection
    names: the connection's client identifier, when it is a Client ID
@@ -1067,8 +1110,8 @@ the first of the following that exists:
    tenant that can publish content under a path on that origin.
 
 The designated document's URL and its `jwks_uri` MUST have a Delivery
-Origin. A document that merely has a Delivery Origin is not
-designated.
+Origin of that connection. Sharing a Delivery Origin alone does not
+designate a document.
 
 A party MUST verify a Pairing Message only with a key it obtained as
 this section describes, or, for a `delete`, as {{unpair}} describes. It
@@ -1102,8 +1145,8 @@ Pairing Message contains:
   MUST reject a `jti` it has already accepted from the same sender.
 
 `connection`:
-: The Connection Reference ({{connection-reference}}), omitted when the
-  original request named no connection ({{no-connection}}).
+: The Connection Reference ({{connection-reference}}), omitted in
+  `delete` and whenever the original request named no connection.
 
 The recipient MUST verify `typ`, MUST reject `alg` values it does not
 expect {{RFC8725}}, and MUST verify the signature with the Pairing Key
@@ -1170,6 +1213,10 @@ decision returns through the administrator's user agent:
   approver who administers several tenants chooses one. When the request
   carries `idp_tenant`, the identity provider MUST bind it only to that
   tenant, and its Pairing Token carries `idp.tenant`.
+* Before completing the binding, the identity provider checks the
+  selected tenant for conflicts ({{request-processing}}). On conflict
+  the request becomes Failed. The identity provider displays an error
+  and issues no code. Collection returns `invalid_grant`.
 * The identity provider binds and decides such a request once. If its
   `approval_uri` is opened after the request has been bound to a tenant
   or decided, the identity provider MUST display an error and MUST NOT
@@ -1211,37 +1258,31 @@ decision returns through the administrator's user agent:
 
 # Services and Capabilities {#capabilities}
 
-Each service defines the complete set of capability types that a single
-request MUST propose. The table lists the required capabilities by
-enabling party. A dash means that the service requires no capability
-from that party. A request MUST match exactly one row or the complete
-set defined by a service extension.
+Each row defines one service, its complete set of capability types
+by enabling party and its connection dependency after activation.
+A dash means that the party enables no capability. The last column
+identifies the connection whose removal ends the approval ({{unpair}}).
 
-| Service | Identity provider | Application |
-| --- | --- | --- |
-| OpenID Connect sign-in | `oidc_client` | `oidc_issuer` |
-| SAML sign-in | `saml_sp` | `saml_idp` |
-| ID-JAG | `id_jag_audience` | `id_jag_issuer` |
-| Workload issuer trust | - | `wag_issuer` |
-{: title="Complete Capability Sets"}
+| Service | Identity provider | Application | Dependency |
+| --- | --- | --- | --- |
+| `oidc_sign_in` | `oidc_client` | `oidc_issuer` | New OIDC connection |
+| `saml_sign_in` | `saml_sp` | `saml_idp` | New SAML connection |
+| `id_jag` | `id_jag_audience` | `id_jag_issuer` | Request's SSO connection |
+| `wag` | - | `wag_issuer` | None |
+{: title="Services, Required Capabilities and Dependencies"}
 
-A proposal carries the types from both columns in one `capabilities`
-array. Each object has a `type` member and the shape of an authorization
-details object (Section 2 of {{RFC9396}}). The service definition
-specifies the other members and which party supplies each. A service
-also uses the relevant values of `app` and `idp` ({{party-data}}).
+A proposal carries the types from both capability columns in a single
+`capabilities` array. Each object has a `type` member and the shape of
+an authorization details object (Section 2 of {{RFC9396}}). The service
+defines the remaining members and which party supplies them.
 
-Each capability type MUST belong to exactly one service in the
-Tenant Pairing Capabilities registry ({{capability-registry}}).
-A service definition MUST list its complete set of required types,
-the party that enables each, how a validated assertion selects the
-approval, and which connection the service depends on. Only sign-in
-can be established without a connection ({{no-connection}}).
-
-At activation each sign-in approval depends on the connection it
-establishes. Other services depend on the connection in their request.
-Removing one approval MUST NOT transfer another service to a different
-connection ({{unpair}}).
+Each capability type MUST belong to exactly one registered service
+({{capability-registry}}). A service definition MUST list its required
+types and the enabling party for each, the inputs that select an
+approval at each party, any connection it establishes and its
+dependency after activation. The service identifiers in the first
+column are used in discovery and initiation ({{discovery}},
+{{initiation}}).
 
 ## OpenID Connect Sign-In {#oidc-sign-in}
 
@@ -1250,18 +1291,23 @@ connection ({{unpair}}).
   OpenID Connect client, with the redirect URIs of its Client ID
   Metadata Document. When the request names a connection, the identity
   provider enables it only if each redirect URI has a Delivery Origin
-  ({{recheck}}), and checks each refresh of the document the same way
-  ({{approval-scope}}).
+  ({{recheck}}). The same checks apply to each refresh of the
+  document ({{approval-scope}}).
 
 `oidc_issuer`:
 : Enabled by the application, which records trust in ID Tokens from
   `idp.issuer` for sign-in. It applies the paired tenants as
   {{paired-tenants}} describes.
 
-The application matches an ID Token by issuer, issuing tenant when
-present and client audience. If these values cannot distinguish the
-recipient tenant, it MUST reject the ambiguous configuration
-({{paired-tenants}}).
+Both parties select the approval by issuer, issuing tenant when
+present and client identifier (the ID Token audience). At activation
+they MUST record these values and the redirect URIs as a new `oidc`
+connection. The identity provider records the redirect URI origins
+as Delivery Origins. For enrollment it MUST verify that the redirect
+URIs have the origin of `app.client_id`. In either mode it MUST
+verify that `app.client_id` is a Client ID Metadata Document URL and
+that it and its `jwks_uri` have origins among the proposed redirect
+URIs ({{pairing-keys}}).
 
 ### Moving a SAML Connection to OpenID Connect {#replace}
 
@@ -1279,86 +1325,107 @@ application's own decision (Section 9 of {{SAML-MIGRATION}}). An
 identity provider administrator removes the SAML connection once the
 application no longer needs it.
 
-Only the new sign-in approval depends on the OIDC connection as a
-result of this migration. Removing SAML leaves that approval in place
-and ends every approval that still depends on SAML ({{unpair}}).
+Removing SAML leaves the new OIDC sign-in approval in place.
+Acme's ID-JAG approval still uses its SAML subject mapping and ends
+when SAML is retired. Active workload issuer trust continues because
+it uses neither subject mapping ({{capabilities}}).
 
-For example, Acme's ID-JAG approval continues to use its SAML subject
-mapping. Retiring SAML ends that approval. To use OIDC for ID-JAG,
-Payroll needs a separate approval on the OIDC connection. If the
-issuer, issuing tenant, audience and recipient tenant stay the same,
-Payroll cannot distinguish the two approvals ({{changing-terms}}).
-Before enabling a new mapping, the application MUST verify subject
-continuity and ensure that a grant issued under the old mapping
-cannot be attributed to a different user under the new one.
+To use OIDC for ID-JAG, Payroll needs a separate approval on OIDC.
+With the same issuer, issuing tenant, audience and recipient tenant,
+the two approvals cannot overlap ({{changing-terms}}). The issuance
+time check in {{assertion-grants}} excludes grants issued under the
+old approval.
 
-Messages about the sign-in approval continue to carry its original
-SAML reference ({{connection-reference}}). After the provider removes
-the SAML record, the approval remains active but its Pairing Token can
-no longer be collected ({{collection}}). Either party can still
-withdraw that approval using `delete` ({{unpair}}).
+The `collect` and Pairing Token for OIDC sign-in still carry the
+original SAML reference. After the provider retires SAML, the token
+can no longer be collected. The same limit applies to any surviving
+approval verified through the retired connection ({{collection}}).
+Either party can still withdraw it ({{unpair}}).
 
-TODO: carry the rules of Sections 8 and 12.10 of {{SAML-MIGRATION}}
-into this document.
+TODO: carry the continuity and downgrade rules of Sections 8 and
+12.10 of {{SAML-MIGRATION}} into this document. Specify how to verify
+that two subject mappings identify the same user before switching
+ID-JAG to OIDC. An issuance time alone cannot establish identity.
 
 ## SAML Sign-In {#saml-sign-in}
 
 `saml_sp`:
-: Enabled by the identity provider, which records the service provider
-  described at its object's `saml_metadata_uri`. When the request names a
-  connection, the identity provider enables it only if each
-  `AssertionConsumerService` location in that metadata has a Delivery
-  Origin ({{recheck}}), and checks each refresh of the metadata the same
-  way ({{approval-scope}}).
+: The identity provider records the service provider described by
+  the application's `saml_metadata_uri`.
 
 `saml_idp`:
-: Enabled by the application, which records trust in SAML assertions
-  from the identity provider described at its object's
-  `saml_metadata_uri`.
+: The application records the identity provider described by the
+  `saml_metadata_uri` that the identity provider adds to this object.
 
-The objects of these capabilities have one member:
+Each `saml_metadata_uri` identifies the corresponding party's SAML
+metadata. The application MUST supply the URL in `saml_sp`. The
+provider MUST check the metadata URL against the origin of
+`app.client_id` before retrieving enrollment metadata and MUST NOT
+follow redirects outside that origin. For enrollment it MUST require
+that the service provider metadata URL, its `entityID` and every
+`AssertionConsumerService` location are HTTPS URLs with the origin
+of `app.client_id`. It MUST reject a service provider `entityID`
+already held by another connection. This check excludes the current
+request's own record during recovery or refresh.
 
-`saml_metadata_uri`:
-: In a `saml_sp` object, the URL of the application's SAML metadata,
-  supplied by the application. In a `saml_idp` object, the URL of the
-  identity provider's SAML metadata, added by the identity provider.
+For a request naming a connection, every assertion consumer service
+location MUST have a Delivery Origin of that connection. In either
+mode the identity provider MUST verify that `app.client_id` is a
+Client ID Metadata Document URL and that both it and its `jwks_uri`
+have origins among the proposed assertion consumer service locations.
+A `PairingClient` supplied in the metadata MUST name that same
+document. The checks apply at `create`, at activation and to refreshed
+documents ({{approval-scope}}).
 
-The application matches the SAML issuer and the service provider
-audience under its approved SAML configuration. It MUST reject a
-configuration in which the validated assertion and its trusted
-delivery context cannot identify one recipient tenant.
+At activation both parties MUST record a new `saml2` connection for the
+paired tenants with the two entity identifiers, the allowed assertion
+consumer service locations and the identity provider's signing keys
+from its metadata. The identity provider records the origins of those
+locations as Delivery Origins and designates the approved
+`app.client_id` for later requests ({{pairing-keys}}).
+
+Both parties select the approval by the identity provider entity
+identifier, service provider entity identifier and assertion consumer
+service URL. The application checks the assertion issuer and audience
+and uses the actual receiving URL, which MUST agree with the validated
+recipient and the approved location. If those inputs cannot identify
+one approval, {{paired-tenants}} applies.
 
 ## Identity Assertion JWT Authorization Grants {#assertion-grants}
 
-The application supplies the following member in both the
-`id_jag_audience` and `id_jag_issuer` objects.
-
-`authorization_server`:
-: REQUIRED. The issuer identifier of the application's resource
-  authorization server. The two values MUST be identical, compared
-  code point by code point. The application MUST NOT send a request
-  with different values. The identity provider MUST reject a missing
-  or mismatched value with `invalid_request` ({{request-processing}}).
-
-`id_jag_issuer`:
-: Enabled by the application, which records trust in ID-JAGs from
-  `idp.issuer` and `idp.tenant` at the server named by
-  `authorization_server`. It applies the paired tenants as
-  {{paired-tenants}} describes.
-
 `id_jag_audience`:
-: Enabled by the identity provider, which records issuance of ID-JAGs
-  for `authorization_server` and `app.tenant`, mapped to the connection.
-  It issues ID-JAGs with `aud` set to `authorization_server`, `tenant`
-  set to `idp.tenant` and `aud_tenant` set to `app.tenant`, each tenant
-  claim only when its member is present (Section 6.4 of
+: The application supplies the REQUIRED `authorization_server` member
+  in this object only. Its value is the issuer identifier of the
+  resource authorization server. The identity provider records the
+  audience, recipient tenant and SSO mapping. It issues ID-JAGs with
+  `aud` set to this identifier, `tenant` set to `idp.tenant` and
+  `aud_tenant` set to `app.tenant`, each tenant claim only when its
+  member is present (Section 6.4 of
   {{I-D.ietf-oauth-identity-assertion-authz-grant}}).
 
-The application matches a validated ID-JAG by issuer, issuing tenant
-when present, authorization server audience and recipient tenant when
-present. It MUST resolve the subject within that recipient tenant using
-the approved SSO mapping. A different audience can distinguish grants
-during a change of authorization server ({{changing-terms}}).
+`id_jag_issuer`:
+: The application records trust in ID-JAGs from `idp.issuer` and
+  `idp.tenant` at the server named by `id_jag_audience`. This object
+  carries only `type`.
+
+Both parties select the approval by issuer, issuing tenant when
+present, audience and recipient tenant when present. The identity
+provider MUST NOT enable a second subject mapping for the same inputs,
+even if it never received a `delete` for the first. The application
+resolves the subject within the recipient tenant using the approved
+SSO mapping.
+
+The application MUST record the later of its local activation time
+and the `iat` of the Pairing Token it accepted, as a NumericDate
+({{RFC7519}}). It MUST reject an ID-JAG unless its `iat` is strictly
+greater than that value. This excludes grants from the same clock
+tick. A repeated collection MUST NOT reset this boundary.
+
+For the same matching inputs, the provider MUST ensure that every
+Pairing Token for the new mapping has an `iat` at least as high as
+that of any still valid grant issued under the old mapping. If it
+cannot guarantee this ordering, it MUST wait until the old grants
+expire before activating the new request ({{recheck}}).
 
 ## Workload Authorization Grants {#workload-grants}
 
@@ -1372,10 +1439,15 @@ during a change of authorization server ({{changing-terms}}).
   identity provider now knows the application's tenant identifier, it
   MAY carry it as `aud_tenant`, as that section permits.
 
-The application matches the issuer, the configured distinguishing
-claim and value when present, and the recipient context, including
-`aud_tenant` when present. It MUST reject ambiguous registrations
-({{paired-tenants}}).
+Both parties compare registrations by `idp.issuer`, the distinguishing
+claim name and value when configured, the resource authorization
+server and `aud_tenant` when present. The application uses the server
+processing the grant and verifies the grant's audience for that
+server. If the grant omits `aud_tenant`, the other inputs MUST select
+a single recipient tenant. The identity provider checks for the same
+ambiguity when approving the registration even though it enables no
+capability. Active issuer trust has no SSO dependency, so retiring
+the connection that verified the request requires no new approval.
 
 Enabling `wag_issuer` is not a client registration (Section 6 of
 {{I-D.carleton-workload-authz-grant}}). It records issuer trust only;
@@ -1395,17 +1467,21 @@ The `wag_issuer` object carries the following service terms.
 
 # Discovery {#discovery}
 
+Either party can advertise the complete services it supports using
+`tenant_pairing_services_supported`. Each value is a registered service
+identifier ({{capability-registry}}). Support includes processing the
+entire request even when only the peer enables a capability. For
+example, an identity provider that supports workload issuer trust
+includes `wag` when it publishes this list.
+
 The identity provider publishes the following members in its
 authorization server metadata {{RFC8414}}:
 
 `tenant_pairing_endpoint`:
 : REQUIRED. URL at which the identity provider accepts Pairing Requests.
 
-
-
-`tenant_pairing_capabilities_supported`:
-: OPTIONAL. JSON array of the capabilities the identity provider
-  supports.
+`tenant_pairing_services_supported`:
+: OPTIONAL. JSON array of supported service identifiers.
 
 The application publishes a JSON document at the well-known URI
 `/.well-known/tenant-pairing` {{RFC8615}} on each of its Delivery
@@ -1424,8 +1500,8 @@ Origins, with the following members:
 : OPTIONAL. URL at which the application accepts initiations
   ({{initiation}}).
 
-`tenant_pairing_capabilities_supported`:
-: OPTIONAL. JSON array of the capabilities the application supports.
+`tenant_pairing_services_supported`:
+: OPTIONAL. JSON array of supported service identifiers.
 
 A SAML service provider MAY also publish its initiation endpoint and
 its Client ID Metadata Document in `<md:Extensions>` elements of its
@@ -1579,11 +1655,11 @@ TODO.
 TODO. Registrations expected:
 
 * OAuth Authorization Server Metadata: `tenant_pairing_endpoint` and
-  `tenant_pairing_capabilities_supported`.
+  `tenant_pairing_services_supported`.
 * Well-Known URIs: `tenant-pairing`, whose document has the members
   `tenant_pairing_endpoint`, `client_id`,
   `tenant_pairing_initiation_endpoint`, and
-  `tenant_pairing_capabilities_supported`.
+  `tenant_pairing_services_supported`.
 * XML namespace {{RFC3688}}: `urn:ietf:params:xml:ns:tenant-pairing`,
   for the `PairingInitiation` and `PairingClient` elements.
 * Media Types {{RFC6838}}: `application/pairing-request+jwt` and
@@ -1595,21 +1671,25 @@ TODO. Registrations expected:
 
 ## Tenant Pairing Capabilities {#capability-registry}
 
-Each entry records a unique capability type, its service, the party
-that enables it and a reference to the service definition. The Service
-column groups the types required in one request ({{capabilities}}).
-The service name is a registry label. Only the capability types appear
-in the `capabilities` array as `type` values.
+Each entry records a unique capability type, a service identifier,
+the party that enables the capability, the connection type established
+by the service (a dash for none) and a reference to its definition.
+All entries for a service MUST agree on the connection type and
+reference. Service identifiers are case-sensitive ASCII strings of
+letters, digits and underscores. A service that establishes a
+connection is a sign-in service. Its definition MUST specify the
+checks and record needed for enrollment before it can support that
+mode ({{no-connection}}).
 
-| Type | Service | Enabled by | Reference |
-| --- | --- | --- | --- |
-| `oidc_client` | OpenID Connect sign-in | Identity provider | {{oidc-sign-in}} |
-| `oidc_issuer` | OpenID Connect sign-in | Application | {{oidc-sign-in}} |
-| `saml_sp` | SAML sign-in | Identity provider | {{saml-sign-in}} |
-| `saml_idp` | SAML sign-in | Application | {{saml-sign-in}} |
-| `id_jag_audience` | ID-JAG | Identity provider | {{assertion-grants}} |
-| `id_jag_issuer` | ID-JAG | Application | {{assertion-grants}} |
-| `wag_issuer` | Workload issuer trust | Application | {{workload-grants}} |
+| Type | Service | Enabled by | Creates | Reference |
+| --- | --- | --- | --- | --- |
+| `oidc_client` | `oidc_sign_in` | Provider | `oidc` | {{oidc-sign-in}} |
+| `oidc_issuer` | `oidc_sign_in` | Application | `oidc` | {{oidc-sign-in}} |
+| `saml_sp` | `saml_sign_in` | Provider | `saml2` | {{saml-sign-in}} |
+| `saml_idp` | `saml_sign_in` | Application | `saml2` | {{saml-sign-in}} |
+| `id_jag_audience` | `id_jag` | Provider | - | {{assertion-grants}} |
+| `id_jag_issuer` | `id_jag` | Application | - | {{assertion-grants}} |
+| `wag_issuer` | `wag` | Application | - | {{workload-grants}} |
 {: title="Initial Tenant Pairing Capabilities"}
 
 --- back
@@ -1639,34 +1719,32 @@ in the `capabilities` array as `type` values.
 10. Coordination with the author of {{SAML-MIGRATION}}, including this
     document's collection of decisions by signed request instead of
     through the browser for pairings with a connection.
-11. Whether a pairing without a connection may start from an
-    initiation.
-12. {{OIDC-ENTERPRISE}} defines `tenant`, `domain_hint`, and
+11. {{OIDC-ENTERPRISE}} defines `tenant`, `domain_hint`, and
     `client_id` for login initiation, but not `client_tenant`. Align
     when a revision adds it.
-13. Verifying an issuer that the application's administrator associates
+12. Verifying an issuer that the application's administrator associates
     with a SAML identity provider before sending the administrator's
     user agent to it, for example with a signed response to `create`.
     That response would be a third JWT type verified with the
     connection's key ({{connection-key-use}}).
-14. Service providers that share one entity identifier and one
+13. Service providers that share one entity identifier and one
     `AssertionConsumerService` location across tenants cannot be told
     apart by `connection`, so their connections cannot back a pairing at
     an identity provider that holds several of them
     ({{connection-reference}}).
-15. How an identity provider tells its administrators that a request is
+14. How an identity provider tells its administrators that a request is
     waiting in its console ({{approval}}).
-16. Reconciling a lost `delete`: neither party can learn whether the
+15. Reconciling a lost `delete`: neither party can learn whether the
     other still holds an approval. A `collect` answers `invalid_grant`
     both for a removed request and for an active approval whose original
     connection record is gone ({{replace}}), so it cannot serve as that
     indication.
-17. Whether to allow workload issuer trust without an SSO connection
+16. Whether to allow workload issuer trust without an SSO connection
     when the Workload Identity Provider does not provide sign-in.
     What evidence would bind the two tenants, and what would end the
     approval in the absence of a connection ({{no-connection}},
     {{workload-grants}})?
-18. Whether an ID-JAG carrying both `sub` and a SAML NameID in `sub_id`
+17. Whether an ID-JAG carrying both `sub` and a SAML NameID in `sub_id`
     could support a change of subject mapping without interrupting
     service ({{replace}}, {{assertion-grants}}). How would the parties
     verify that both identify the same user and handle grants issued
