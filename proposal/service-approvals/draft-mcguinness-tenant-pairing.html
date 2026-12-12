@@ -1058,7 +1058,7 @@ svg {
 </tr></thead>
 <tfoot><tr>
 <td class="left">McGuinness</td>
-<td class="center">Expires 14 June 2027</td>
+<td class="center">Expires 15 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1071,12 +1071,12 @@ svg {
 <dd class="internet-draft">draft-mcguinness-tenant-pairing-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-11" class="published">11 December 2026</time>
+<time datetime="2026-12-12" class="published">12 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Informational</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-14">14 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-15">15 June 2027</time></dd>
 <dt class="label-authors">Author:</dt>
 <dd class="authors">
 <div class="author">
@@ -1128,7 +1128,7 @@ first establish sign-in, with a narrower trust claim.<a href="#section-abstract-
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 14 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 15 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1214,15 +1214,7 @@ first establish sign-in, with a narrower trust claim.<a href="#section-abstract-
                 <p id="section-toc.1-1.5.2.6.1"><a href="#section-5.6" class="auto internal xref">5.6</a>.  <a href="#name-request-states" class="internal xref">Request States</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.7">
-                <p id="section-toc.1-1.5.2.7.1"><a href="#section-5.7" class="auto internal xref">5.7</a>.  <a href="#name-replacing-a-service-approva" class="internal xref">Replacing a Service Approval</a></p>
-<ul class="compact toc ulBare ulEmpty">
-<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.7.2.1">
-                    <p id="section-toc.1-1.5.2.7.2.1.1"><a href="#section-5.7.1" class="auto internal xref">5.7.1</a>.  <a href="#name-accepting-a-replacement" class="internal xref">Accepting a Replacement</a></p>
-</li>
-                  <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.7.2.2">
-                    <p id="section-toc.1-1.5.2.7.2.2.1"><a href="#section-5.7.2" class="auto internal xref">5.7.2</a>.  <a href="#name-completing-a-replacement" class="internal xref">Completing a Replacement</a></p>
-</li>
-                </ul>
+                <p id="section-toc.1-1.5.2.7.1"><a href="#section-5.7" class="auto internal xref">5.7</a>.  <a href="#name-changing-service-terms" class="internal xref">Changing Service Terms</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.8">
                 <p id="section-toc.1-1.5.2.8.1"><a href="#section-5.8" class="auto internal xref">5.8</a>.  <a href="#name-starting-a-pairing-at-the-i" class="internal xref">Starting a Pairing at the Identity Provider</a></p>
@@ -1314,6 +1306,11 @@ first establish sign-in, with a narrower trust claim.<a href="#section-abstract-
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11">
             <p id="section-toc.1-1.11.1"><a href="#section-11" class="auto internal xref">11</a>. <a href="#name-iana-considerations" class="internal xref">IANA Considerations</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11.2.1">
+                <p id="section-toc.1-1.11.2.1.1"><a href="#section-11.1" class="auto internal xref">11.1</a>.  <a href="#name-tenant-pairing-capabilities" class="internal xref">Tenant Pairing Capabilities</a></p>
+</li>
+            </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12">
             <p id="section-toc.1-1.12.1"><a href="#section-12" class="auto internal xref">12</a>. <a href="#name-references" class="internal xref">References</a></p>
@@ -1387,7 +1384,7 @@ keys verify a value (<a href="#pairing-keys" class="auto internal xref">Section 
 designated it. The specification for the service defines how each party
 uses the value.<a href="#section-1-5" class="pilcrow">¶</a></p>
 <p id="section-1-6"><a href="#pairing" class="auto internal xref">Section 4</a> describes the tenants and their service approvals.
-<a href="#establishing" class="auto internal xref">Section 5</a> defines how to obtain, replace and withdraw an approval.
+<a href="#establishing" class="auto internal xref">Section 5</a> defines how to obtain and withdraw service approvals.
 <a href="#verifying" class="auto internal xref">Section 6</a> defines how the parties verify each other, and
 <a href="#capabilities" class="auto internal xref">Section 7</a> defines the services.<a href="#section-1-6" class="pilcrow">¶</a></p>
 <div id="relationship-to-other-work">
@@ -1494,7 +1491,9 @@ other party obtains from the sender's Party Identifier (<a href="#unpair" class=
         <dd style="margin-left: 1.5em" id="section-2-2.16">
           <p id="section-2-2.16.1">The relationship between one identity provider tenant and one
 application tenant, including the service approvals between them
-(<a href="#paired-tenants" class="auto internal xref">Section 4.1</a>).<a href="#section-2-2.16.1" class="pilcrow">¶</a></p>
+(<a href="#paired-tenants" class="auto internal xref">Section 4.1</a>). Each party derives the pairing locally from
+the verified requests and approvals. The parties exchange neither
+a pairing record nor a pairing identifier.<a href="#section-2-2.16.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 <dt id="section-2-2.17">Capability:</dt>
@@ -1629,14 +1628,19 @@ and tenants independently.<a href="#section-4-1" class="pilcrow">¶</a></p>
         <h3 id="name-paired-tenants">
 <a href="#section-4.1" class="section-number selfRef">4.1. </a><a href="#name-paired-tenants" class="section-name selfRef">Paired Tenants</a>
         </h3>
-<p id="section-4.1-1">The identity provider identifies its tenant by <code>idp.issuer</code> and, for
-a shared issuer, <code>idp.tenant</code>. The application identifies its tenant
-within its own records and states it in <code>app.tenant</code> when either
-the application or its authorization server serves several tenants.
-The resource authorization server belongs to the terms of a service
-that uses it (<a href="#party-data" class="auto internal xref">Section 4.3</a>). An application establishing sign-in
-need not operate an authorization server.<a href="#section-4.1-1" class="pilcrow">¶</a></p>
-<p id="section-4.1-2">Each party states only its own tenant, and takes it from its own
+<p id="section-4.1-1">The identity provider's side of the pairing is its Party Identifier
+(<code>idp.issuer</code>) and, when present, <code>idp.tenant</code>. The application's
+side is its Party Identifier (<code>app.client_id</code>) and, when present,
+<code>app.tenant</code>. A client identifier assigned by an OpenID Provider is
+scoped to that provider's issuer. <a href="#party-data" class="auto internal xref">Section 4.3</a> specifies when each
+tenant identifier is required.<a href="#section-4.1-1" class="pilcrow">¶</a></p>
+<p id="section-4.1-2">The resource authorization server is a term of the service that uses
+it (<a href="#assertion-grants" class="auto internal xref">Section 7.3</a>, <a href="#workload-grants" class="auto internal xref">Section 7.4</a>). An application can
+establish sign-in without operating an authorization server. When an
+application changes authorization servers, it <span class="bcp14">MUST</span> verify from its
+own records that the new server serves the intended local tenant.
+Equal tenant strings at different servers alone are insufficient.<a href="#section-4.1-2" class="pilcrow">¶</a></p>
+<p id="section-4.1-3">Each party states only its own tenant, and takes it from its own
 records: the tenant that holds its record of the connection, or, for a
 pairing without one, the tenant of the administrator who approved the
 pairing at that party (<a href="#no-connection" class="auto internal xref">Section 6.5</a>). A party <span class="bcp14">MUST NOT</span> take its own
@@ -1644,23 +1648,25 @@ tenant from the other party's message or from the parameters of an
 initiation (<a href="#initiation" class="auto internal xref">Section 5.8</a>). The other party's tenant is that party's
 statement, bound to it by the Pairing Message signature, so a
 multi-tenant party <span class="bcp14">MUST NOT</span> let one tenant's administrator state another
-tenant's identifier.<a href="#section-4.1-2" class="pilcrow">¶</a></p>
-<p id="section-4.1-3">Both parties record the two tenants with the pairing and apply them to
+tenant's identifier.<a href="#section-4.1-3" class="pilcrow">¶</a></p>
+<p id="section-4.1-4">Both parties record the two tenants with the pairing and apply them to
 every capability that involves a tenant, as each service in
 <a href="#capabilities" class="auto internal xref">Section 7</a> describes. When the application enables <code>oidc_issuer</code>
 or <code>id_jag_issuer</code>, it trusts <code>idp.issuer</code> and <code>idp.tenant</code> together for
 <code>app.tenant</code> as the recipient tenant (Section 4.4.1 of
 <span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>). When <code>idp.tenant</code> is
 present, it rejects an assertion from <code>idp.issuer</code> whose tenant claim is
-absent or different.<a href="#section-4.1-3" class="pilcrow">¶</a></p>
-<p id="section-4.1-4">A validated assertion <span class="bcp14">MUST</span> select at most one effective service
+absent or different.<a href="#section-4.1-4" class="pilcrow">¶</a></p>
+<p id="section-4.1-5">A validated assertion <span class="bcp14">MUST</span> select at most one effective service
 approval at the application. The application <span class="bcp14">MUST</span> check for ambiguity
 using the inputs of that service (<a href="#capabilities" class="auto internal xref">Section 7</a>) before sending the
 request when it has those inputs, and again before activation. If an
-assertion could match two approvals, the application <span class="bcp14">MUST NOT</span> activate
-the new request and <span class="bcp14">MUST</span> remove it if already sent (<a href="#unpair" class="auto internal xref">Section 5.5</a>).
-Distinct services can share the same tenants. For example, an ID Token
-and an ID-JAG are processed under different approvals.<a href="#section-4.1-4" class="pilcrow">¶</a></p>
+assertion could match two approvals, the application <span class="bcp14">MUST NOT</span> send
+the new request. If the application discovers the conflict after
+sending the request, it <span class="bcp14">MUST</span> remove the new request without activating
+it (<a href="#unpair" class="auto internal xref">Section 5.5</a>).<a href="#section-4.1-5" class="pilcrow">¶</a></p>
+<p id="section-4.1-6">Distinct services can share the same tenants. For example, an ID Token
+and an ID-JAG are processed under different approvals.<a href="#section-4.1-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="approval-scope">
@@ -1695,7 +1701,7 @@ of its dependency (<a href="#unpair" class="auto internal xref">Section 5.5</a>)
 <p id="section-4.2-4">The Party Identifiers, <code>idp</code>, <code>app</code>, the capability objects and any
 Delivery Origins checked at activation stay fixed for the life of the
 approval. Changing one of them requires a new request
-(<a href="#replacement" class="auto internal xref">Section 5.7</a>). A document that one of these values locates, such
+(<a href="#changing-terms" class="auto internal xref">Section 5.7</a>). A document that one of these values locates, such
 as a Client ID Metadata Document, SAML metadata, or the key set at an
 issuer's <code>jwks_uri</code>, is refreshed as its own specification describes,
 so its keys, endpoints, and redirect URIs can change without a new
@@ -1745,12 +1751,32 @@ uses is a member of that capability's object (<a href="#capabilities" class="aut
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">
-                <code>client_id</code>, <code>authorization_server</code>, <code>tenant</code>
+                <code>client_id</code>, <code>tenant</code>
 </td>
               <td class="text-left" rowspan="1" colspan="1">
                 <code>app</code>
 </td>
               <td class="text-left" rowspan="1" colspan="1">This section</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>authorization_server</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>id_jag_audience</code> and <code>id_jag_issuer</code> objects</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#assertion-grants" class="auto internal xref">Section 7.3</a>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>authorization_server</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>wag_issuer</code> object</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#workload-grants" class="auto internal xref">Section 7.4</a>
+</td>
             </tr>
             <tr>
               <td class="text-left" rowspan="1" colspan="1">
@@ -1801,15 +1827,10 @@ its issuer is shared by several tenants.<a href="#section-4.3-3.2.2.2.1" class="
                 <p id="section-4.3-3.4.2.1.1"><code>client_id</code>: <span class="bcp14">REQUIRED</span>. Its Party Identifier.<a href="#section-4.3-3.4.2.1.1" class="pilcrow">¶</a></p>
 </li>
               <li class="normal" id="section-4.3-3.4.2.2">
-                <p id="section-4.3-3.4.2.2.1"><code>authorization_server</code>: the issuer identifier of its resource
-authorization server. <span class="bcp14">REQUIRED</span> for ID-JAG and workload issuer
-trust. <span class="bcp14">OPTIONAL</span> for sign-in.<a href="#section-4.3-3.4.2.2.1" class="pilcrow">¶</a></p>
-</li>
-              <li class="normal" id="section-4.3-3.4.2.3">
-                <p id="section-4.3-3.4.2.3.1"><code>tenant</code>: its tenant identifier. <span class="bcp14">REQUIRED</span> when the application or
+                <p id="section-4.3-3.4.2.2.1"><code>tenant</code>: its tenant identifier. <span class="bcp14">REQUIRED</span> when the application or
 the named authorization server serves several tenants. For ID-JAG
 it is the value used in <code>aud_tenant</code> (Section 3.1 of
-<span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>).<a href="#section-4.3-3.4.2.3.1" class="pilcrow">¶</a></p>
+<span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>).<a href="#section-4.3-3.4.2.2.1" class="pilcrow">¶</a></p>
 </li>
             </ul>
 </dd>
@@ -1865,40 +1886,31 @@ the members the application supplies. Order is immaterial.<a href="#section-5.1-
 </dd>
           <dd class="break"></dd>
 <dt id="section-5.1-3.7">
-<code>replaces</code>:</dt>
+<code>redirect_uri</code>, <code>state</code>:</dt>
           <dd style="margin-left: 1.5em" id="section-5.1-3.8">
-            <p id="section-5.1-3.8.1"><span class="bcp14">OPTIONAL</span>. The <code>jti</code> of the <code>create</code> request for the active service
-approval to replace (<a href="#replacement" class="auto internal xref">Section 5.7</a>). The application <span class="bcp14">MUST</span> omit
-this member from requests without a connection and from <code>collect</code>
-and <code>delete</code> requests.<a href="#section-5.1-3.8.1" class="pilcrow">¶</a></p>
+            <p id="section-5.1-3.8.1"><span class="bcp14">REQUIRED</span> when the request names no connection, and ignored otherwise.
+Where the administrator's user agent returns, and an opaque value
+bound to the administrator's session at the application
+(<a href="#no-connection" class="auto internal xref">Section 6.5</a>).<a href="#section-5.1-3.8.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-5.1-3.9">
-<code>redirect_uri</code>, <code>state</code>:</dt>
-          <dd style="margin-left: 1.5em" id="section-5.1-3.10">
-            <p id="section-5.1-3.10.1"><span class="bcp14">REQUIRED</span> when the request names no connection, and ignored otherwise.
-Where the administrator's user agent returns, and an opaque value
-bound to the administrator's session at the application
-(<a href="#no-connection" class="auto internal xref">Section 6.5</a>).<a href="#section-5.1-3.10.1" class="pilcrow">¶</a></p>
-</dd>
-          <dd class="break"></dd>
-<dt id="section-5.1-3.11">
 <code>idp_tenant</code>:</dt>
-          <dd style="margin-left: 1.5em" id="section-5.1-3.12">
-            <p id="section-5.1-3.12.1"><span class="bcp14">OPTIONAL</span>, and ignored when the request names a connection. The
+          <dd style="margin-left: 1.5em" id="section-5.1-3.10">
+            <p id="section-5.1-3.10.1"><span class="bcp14">OPTIONAL</span>, and ignored when the request names a connection. The
 identity provider tenant that the application's administrator expects
-to pair with (<a href="#no-connection" class="auto internal xref">Section 6.5</a>).<a href="#section-5.1-3.12.1" class="pilcrow">¶</a></p>
+to pair with (<a href="#no-connection" class="auto internal xref">Section 6.5</a>).<a href="#section-5.1-3.10.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
-<p id="section-5.1-4">The application's administrator <span class="bcp14">MUST</span> approve the entire request,
-including any replacement, before the application sends it. The
-application <span class="bcp14">MUST</span> send a separate request with a distinct <code>jti</code> for
-each service. Both parties <span class="bcp14">MUST</span> check that the proposal contains
-the complete capability set of exactly one service. If setup would
-require taking control of independently managed configuration, the
-application <span class="bcp14">MUST NOT</span> send the request and the identity provider
-<span class="bcp14">MUST</span> reject it.<a href="#section-5.1-4" class="pilcrow">¶</a></p>
+<p id="section-5.1-4">The application's administrator <span class="bcp14">MUST</span> approve the entire request
+before the application sends it. The application <span class="bcp14">MUST</span> send a separate
+request with a distinct <code>jti</code> for each service. Both parties <span class="bcp14">MUST</span>
+check that the proposal contains the complete capability set of
+exactly one service. If setup would require taking control of
+independently managed configuration, the application <span class="bcp14">MUST NOT</span> send
+the request and the identity provider <span class="bcp14">MUST</span> reject it at <code>create</code>
+with <code>invalid_request</code> (<a href="#request-processing" class="auto internal xref">Section 5.1.1</a>).<a href="#section-5.1-4" class="pilcrow">¶</a></p>
 <div id="request-processing">
 <section id="section-5.1.1">
           <h4 id="name-request-processing">
@@ -1928,18 +1940,18 @@ Document has a Delivery Origin.<a href="#section-5.1.1-2.3.1" class="pilcrow">¶
               <p id="section-5.1.1-2.4.1">Verify that the capability types form exactly one complete service
 (<a href="#capabilities" class="auto internal xref">Section 7</a>), with no duplicate, missing or extra type.
 If the request names no connection, verify that it proposes
-sign-in and omits <code>replaces</code> (<a href="#no-connection" class="auto internal xref">Section 6.5</a>). Check support for
-the service, the required members of <code>app</code> and each capability
-object, and that enabling it would not take over independently
-managed configuration.<a href="#section-5.1.1-2.4.1" class="pilcrow">¶</a></p>
+sign-in (<a href="#no-connection" class="auto internal xref">Section 6.5</a>). Check support for the service and
+verify the required members of <code>app</code> and each capability object
+against the service definition, including any constraints across
+objects (<a href="#assertion-grants" class="auto internal xref">Section 7.3</a>). Verify that enabling the service
+would not take over independently managed configuration.<a href="#section-5.1.1-2.4.1" class="pilcrow">¶</a></p>
 </li>
             <li id="section-5.1.1-2.5">
               <p id="section-5.1.1-2.5.1">Determine its own tenant as <a href="#paired-tenants" class="auto internal xref">Section 4.1</a> requires.<a href="#section-5.1.1-2.5.1" class="pilcrow">¶</a></p>
 </li>
             <li id="section-5.1.1-2.6">
               <p id="section-5.1.1-2.6.1">Verify that no request it retains from this application has the same
-<code>jti</code>. For a replacement, perform the checks and reserve the
-predecessor as in <a href="#replacement" class="auto internal xref">Section 5.7</a> when accepting the request.<a href="#section-5.1.1-2.6.1" class="pilcrow">¶</a></p>
+<code>jti</code>.<a href="#section-5.1.1-2.6.1" class="pilcrow">¶</a></p>
 </li>
           </ol>
 <p id="section-5.1.1-3">If verification of the signature fails, the identity provider responds
@@ -2004,14 +2016,12 @@ user is authorized to administer the identity provider's side of the
 connection. It <span class="bcp14">MUST NOT</span> ask any other user to approve.<a href="#section-5.2-3" class="pilcrow">¶</a></p>
 <p id="section-5.2-4">An authorized user is shown the connection, the application's Party
 Identifier, both tenants, the service, the party that enables each
-capability and the values each capability uses (<a href="#approval-scope" class="auto internal xref">Section 4.2</a>).
-For a replacement, both parties <span class="bcp14">MUST</span> show their administrators the
-old and new terms together when asking for approval.<a href="#section-5.2-4" class="pilcrow">¶</a></p>
+capability and the values each capability uses (<a href="#approval-scope" class="auto internal xref">Section 4.2</a>).<a href="#section-5.2-4" class="pilcrow">¶</a></p>
 <p id="section-5.2-5">The administrator approves the entire request or declines it. The
 identity provider <span class="bcp14">MUST NOT</span> approve a subset of the capabilities.
 It <span class="bcp14">MAY</span> approve without asking only when a policy recorded beforehand
 by an identity provider administrator covers the connection, the
-application and the entire request, including any replacement.
+application and the entire request.
 A party that presents several requests together <span class="bcp14">MUST</span> record a separate
 decision for each.<a href="#section-5.2-5" class="pilcrow">¶</a></p>
 <p id="section-5.2-6">Approval in the identity provider's console shows that an authorized
@@ -2096,11 +2106,6 @@ when the request proposes that capability.<a href="#section-5.3.1-2.2.1" class="
               <p id="section-5.3.1-2.3.1">The provider still supports the complete service and can enable
 its part without taking over independently managed configuration.<a href="#section-5.3.1-2.3.1" class="pilcrow">¶</a></p>
 </li>
-            <li id="section-5.3.1-2.4">
-              <p id="section-5.3.1-2.4.1">For a replacement, the predecessor is still Active, the successor
-holds the reservation and the checks in <a href="#replacement-checks" class="auto internal xref">Section 5.7.1</a>
-still pass.<a href="#section-5.3.1-2.4.1" class="pilcrow">¶</a></p>
-</li>
           </ol>
 <p id="section-5.3.1-3">The <code>collect</code> that activates the request is verified with a Pairing Key
 that the current record gives (<a href="#messages" class="auto internal xref">Section 6.3</a>): a key that the application
@@ -2121,9 +2126,8 @@ checked (<a href="#approval-scope" class="auto internal xref">Section 4.2</a>).<
 <p id="section-5.3.1-4">Before activating, the application <span class="bcp14">MUST</span> verify that its own connection
 record, when applicable, is still active in the same tenant and still
 names the key, or the origin of the key, it used to verify the Pairing
-Token. It <span class="bcp14">MUST</span> repeat the checks for ambiguity, configuration ownership
-and, where applicable, replacement (<a href="#paired-tenants" class="auto internal xref">Section 4.1</a>,
-<a href="#pairing-request" class="auto internal xref">Section 5.1</a>, <a href="#replacement" class="auto internal xref">Section 5.7</a>).<a href="#section-5.3.1-4" class="pilcrow">¶</a></p>
+Token. It <span class="bcp14">MUST</span> repeat the checks for ambiguity (<a href="#paired-tenants" class="auto internal xref">Section 4.1</a>)
+and configuration ownership (<a href="#pairing-request" class="auto internal xref">Section 5.1</a>).<a href="#section-5.3.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2145,25 +2149,18 @@ provider's Pairing Key and contains, in addition to the members of
 </dd>
           <dd class="break"></dd>
 <dt id="section-5.4-2.3">
-<code>replaces</code>:</dt>
+<code>capabilities</code>:</dt>
           <dd style="margin-left: 1.5em" id="section-5.4-2.4">
-            <p id="section-5.4-2.4.1"><span class="bcp14">REQUIRED</span> if present in the <code>create</code> request and otherwise omitted.
-Its value <span class="bcp14">MUST</span> equal the value in that request.<a href="#section-5.4-2.4.1" class="pilcrow">¶</a></p>
+            <p id="section-5.4-2.4.1"><span class="bcp14">REQUIRED</span>. JSON array containing the complete set of proposed
+capability objects. Each object is unchanged except for members
+the identity provider supplies as its definition permits
+(<a href="#capabilities" class="auto internal xref">Section 7</a>).<a href="#section-5.4-2.4.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-5.4-2.5">
-<code>capabilities</code>:</dt>
-          <dd style="margin-left: 1.5em" id="section-5.4-2.6">
-            <p id="section-5.4-2.6.1"><span class="bcp14">REQUIRED</span>. JSON array containing the complete set of proposed
-capability objects. Each object is unchanged except for members
-the identity provider supplies as its definition permits
-(<a href="#capabilities" class="auto internal xref">Section 7</a>).<a href="#section-5.4-2.6.1" class="pilcrow">¶</a></p>
-</dd>
-          <dd class="break"></dd>
-<dt id="section-5.4-2.7">
 <code>idp</code>:</dt>
-          <dd style="margin-left: 1.5em" id="section-5.4-2.8">
-            <p id="section-5.4-2.8.1"><span class="bcp14">REQUIRED</span>. The identity provider's party data (<a href="#party-data" class="auto internal xref">Section 4.3</a>).<a href="#section-5.4-2.8.1" class="pilcrow">¶</a></p>
+          <dd style="margin-left: 1.5em" id="section-5.4-2.6">
+            <p id="section-5.4-2.6.1"><span class="bcp14">REQUIRED</span>. The identity provider's party data (<a href="#party-data" class="auto internal xref">Section 4.3</a>).<a href="#section-5.4-2.6.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -2175,8 +2172,7 @@ all of these checks before enabling the service:<a href="#section-5.4-3" class="
 that is still Requested (<a href="#states" class="auto internal xref">Section 5.6</a>).<a href="#section-5.4-4.1.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-5.4-4.2">
-            <p id="section-5.4-4.2.1"><code>connection</code> and <code>replaces</code> each have the same presence and value
-as in that request.<a href="#section-5.4-4.2.1" class="pilcrow">¶</a></p>
+            <p id="section-5.4-4.2.1"><code>connection</code> has the same presence and value as in that request.<a href="#section-5.4-4.2.1" class="pilcrow">¶</a></p>
 </li>
           <li id="section-5.4-4.3">
             <p id="section-5.4-4.3.1">The set of capability types equals the requested set. Each type
@@ -2248,9 +2244,9 @@ in place. If withdrawing sign-in removes the connection that sign-in
 created, the following rule applies to that connection too.<a href="#section-5.5-5" class="pilcrow">¶</a></p>
 <p id="section-5.5-6">A party that removes a connection <span class="bcp14">MUST</span> remove every nonfinal request
 bound to it that it has not activated and every active approval that
-still depends on it. It <span class="bcp14">MUST</span> leave all other approvals in place,
-subject to <a href="#replacement" class="auto internal xref">Section 5.7</a>. To end all services in a pairing, a party
-withdraws each approval separately.<a href="#section-5.5-6" class="pilcrow">¶</a></p>
+still depends on it. It <span class="bcp14">MUST</span> leave all other approvals in place.
+To end all services in a pairing, a party withdraws each approval
+separately.<a href="#section-5.5-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="states">
@@ -2277,17 +2273,13 @@ activation cannot enable anything after the request has expired, failed,
 or been removed. When a request leaves Approved for any state other than
 Active, the identity provider disables whatever it had enabled for it.
 Declined, Expired, Failed, and Removed are final.<a href="#section-5.6-2" class="pilcrow">¶</a></p>
-<p id="section-5.6-3">At both parties, the reservation and removal rules in <a href="#replacement" class="auto internal xref">Section 5.7</a>
-apply to the changes in these tables. Each resulting removal follows
-the Removal row for the affected request. A received <code>delete</code> follows
-the <code>delete</code> row only for the request it names.<a href="#section-5.6-3" class="pilcrow">¶</a></p>
-<p id="section-5.6-4">For an Approved request without a connection, presenting the correct
+<p id="section-5.6-3">For an Approved request without a connection, presenting the correct
 <code>code</code> is a durable change of its own. Once a <code>collect</code> has been
 verified, the identity provider records a correct <code>code</code> in it as
 presented before it matches the <code>collect</code> against the table, and keeps
 that record whatever response the <code>collect</code> receives, including
 <code>slow_down</code> for collecting more often than <code>interval</code>. The <code>collect</code>
-that presents the code can therefore also activate the request.<a href="#section-5.6-4" class="pilcrow">¶</a></p>
+that presents the code can therefore also activate the request.<a href="#section-5.6-3" class="pilcrow">¶</a></p>
 <span id="name-request-states-at-the-ident"></span><table class="center" id="table-2">
           <caption>
 <a href="#table-2" class="selfRef">Table 2</a>:
@@ -2311,7 +2303,7 @@ that presents the code can therefore also activate the request.<a href="#section
               <td class="text-left" rowspan="1" colspan="1">
                 <a href="#request-processing" class="auto internal xref">Section 5.1.1</a>
 </td>
-              <td class="text-left" rowspan="1" colspan="1">Pending, reserving predecessor if present</td>
+              <td class="text-left" rowspan="1" colspan="1">Pending</td>
               <td class="text-left" rowspan="1" colspan="1">201</td>
             </tr>
             <tr>
@@ -2517,12 +2509,12 @@ that presents the code can therefore also activate the request.<a href="#section
             </tr>
           </tbody>
         </table>
-<p id="section-5.6-6">At the application, a request is Requested from <code>create</code> until it is
+<p id="section-5.6-5">At the application, a request is Requested from <code>create</code> until it is
 activated or reaches a final state. A Pairing Token for a request
 without a connection waits in Confirming for the administrator
 (<a href="#no-connection" class="auto internal xref">Section 6.5</a>). Ended and Removed are final. The application
 records Ended when the identity provider rejects the request at
-creation, declines it or lets it expire.<a href="#section-5.6-6" class="pilcrow">¶</a></p>
+creation, declines it or lets it expire.<a href="#section-5.6-5" class="pilcrow">¶</a></p>
 <span id="name-request-states-at-the-appli"></span><table class="center" id="table-3">
           <caption>
 <a href="#table-3" class="selfRef">Table 3</a>:
@@ -2556,15 +2548,6 @@ creation, declines it or lets it expire.<a href="#section-5.6-6" class="pilcrow"
 </td>
               <td class="text-left" rowspan="1" colspan="1">Removed; sends <code>delete</code>
 </td>
-              <td class="text-left" rowspan="1" colspan="1">None</td>
-            </tr>
-            <tr>
-              <td class="text-left" rowspan="1" colspan="1">Pairing Token, replacement</td>
-              <td class="text-left" rowspan="1" colspan="1">Requested</td>
-              <td class="text-left" rowspan="1" colspan="1">
-                <a href="#pairing-token" class="auto internal xref">Section 5.4</a>, <a href="#recheck" class="auto internal xref">Section 5.3.1</a>
-</td>
-              <td class="text-left" rowspan="1" colspan="1">Active, then remove predecessor (<a href="#replacement" class="auto internal xref">Section 5.7</a>)</td>
               <td class="text-left" rowspan="1" colspan="1">None</td>
             </tr>
             <tr>
@@ -2637,134 +2620,54 @@ creation, declines it or lets it expire.<a href="#section-5.6-6" class="pilcrow"
             </tr>
           </tbody>
         </table>
-<p id="section-5.6-8">The application sends <code>delete</code> after <code>invalid_grant</code> because the
+<p id="section-5.6-7">The application sends <code>delete</code> after <code>invalid_grant</code> because the
 identity provider can hold a request Active after removing the record
-it was bound to (<a href="#replace" class="auto internal xref">Section 7.1.1</a>).<a href="#section-5.6-8" class="pilcrow">¶</a></p>
+it was bound to (<a href="#replace" class="auto internal xref">Section 7.1.1</a>).<a href="#section-5.6-7" class="pilcrow">¶</a></p>
 </section>
 </div>
-<div id="replacement">
+<div id="changing-terms">
 <section id="section-5.7">
-        <h3 id="name-replacing-a-service-approva">
-<a href="#section-5.7" class="section-number selfRef">5.7. </a><a href="#name-replacing-a-service-approva" class="section-name selfRef">Replacing a Service Approval</a>
+        <h3 id="name-changing-service-terms">
+<a href="#section-5.7" class="section-number selfRef">5.7. </a><a href="#name-changing-service-terms" class="section-name selfRef">Changing Service Terms</a>
         </h3>
-<p id="section-5.7-1">To change approved terms while a service is in use, the application
-sends a new <code>create</code> request for the complete service. It assigns a
-fresh <code>jti</code> and sets <code>replaces</code> to the <code>jti</code> of the original <code>create</code>
-request. The new request is the successor and the approval it names
-is the predecessor. The successor <span class="bcp14">MUST</span> name a connection even if the
-predecessor was established by enrollment. A <code>collect</code> for the successor
-and the resulting Pairing Token name the successor in <code>request_jti</code>.<a href="#section-5.7-1" class="pilcrow">¶</a></p>
-<p id="section-5.7-2">For example, Payroll moves its API to a new authorization server.
-It proposes both <code>id_jag_audience</code> and <code>id_jag_issuer</code> again, names
-the new server in <code>app.authorization_server</code> and the old approval in
-<code>replaces</code>. The old audience remains usable while the administrators
-consider the new one. The two audiences distinguish the grants during
-the transition. These are the relevant members of Payroll's new
-<code>create</code> request.<a href="#section-5.7-2" class="pilcrow">¶</a></p>
+<p id="section-5.7-1">To change a service's terms, the application sends a new <code>create</code>
+request for the complete service with a fresh <code>jti</code>. The two requests
+are independent. The outcome of the new request has no effect on
+the old approval.<a href="#section-5.7-1" class="pilcrow">¶</a></p>
+<p id="section-5.7-2">When the parties can operate both configurations concurrently and
+distinguish the traffic for each, they can keep the old approval
+active during setup. For example, Payroll moves its API to a new
+authorization server. Its new <code>create</code> request includes these members.<a href="#section-5.7-2" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-5.7-3">
 <pre>
 {
-  "replaces": "heTn3rGVFWuEmnc5ohCSeg",
   "app": {
     "client_id": "https://payroll.example/client.json",
-    "authorization_server": "https://new-as.payroll.example",
     "tenant": "P42"
   },
   "capabilities": [
-    {"type": "id_jag_audience"},
-    {"type": "id_jag_issuer"}
+    {
+      "type": "id_jag_audience",
+      "authorization_server": "https://new-as.payroll.example"
+    },
+    {
+      "type": "id_jag_issuer",
+      "authorization_server": "https://new-as.payroll.example"
+    }
   ]
 }
 </pre><a href="#section-5.7-3" class="pilcrow">¶</a>
 </div>
-<div id="replacement-checks">
-<section id="section-5.7.1">
-          <h4 id="name-accepting-a-replacement">
-<a href="#section-5.7.1" class="section-number selfRef">5.7.1. </a><a href="#name-accepting-a-replacement" class="section-name selfRef">Accepting a Replacement</a>
-          </h4>
-<p id="section-5.7.1-1">Before sending the request and before accepting it, respectively, the
-application and the identity provider <span class="bcp14">MUST</span> each verify that:<a href="#section-5.7.1-1" class="pilcrow">¶</a></p>
-<ol start="1" type="1" class="normal type-1" id="section-5.7.1-2">
-<li id="section-5.7.1-2.1">
-              <p id="section-5.7.1-2.1.1">The peer's Party Identifier and <code>replaces</code> identify an Active
-approval for the same service and the same two tenants. Each party
-verifies continuity against its own records. Equal tenant strings at
-different authorization servers alone are insufficient.<a href="#section-5.7.1-2.1.1" class="pilcrow">¶</a></p>
-</li>
-            <li id="section-5.7.1-2.2">
-              <p id="section-5.7.1-2.2.1">The new request independently meets the requirements for that
-service and its connection. If its subject mapping changes, each
-party <span class="bcp14">MUST</span> verify that the new mapping identifies the same users
-in the same tenants before proceeding.<a href="#section-5.7.1-2.2.1" class="pilcrow">¶</a></p>
-</li>
-            <li id="section-5.7.1-2.3">
-              <p id="section-5.7.1-2.3.1">Both configurations can operate concurrently and each party can
-distinguish the traffic for each approval. The application checks
-<a href="#paired-tenants" class="auto internal xref">Section 4.1</a> across both configurations. A party <span class="bcp14">MUST</span> reject
-the replacement if both approvals could match the same assertion or
-if enabling one would overwrite configuration needed by the other.<a href="#section-5.7.1-2.3.1" class="pilcrow">¶</a></p>
-</li>
-            <li id="section-5.7.1-2.4">
-              <p id="section-5.7.1-2.4.1">Retiring the predecessor will leave the successor's dependency
-intact. A party <span class="bcp14">MUST</span> reject a replacement that would remove a
-connection still needed by another service. While that connection
-is reserved for retirement, the party <span class="bcp14">MUST NOT</span> accept new requests
-that depend on it.<a href="#section-5.7.1-2.4.1" class="pilcrow">¶</a></p>
-</li>
-          </ol>
-<p id="section-5.7.1-3">Each party <span class="bcp14">MUST</span> record the request and reserve the predecessor for
-this successor in one atomic step, before sending or accepting the
-request. It <span class="bcp14">MUST</span> reject a competing replacement. If a check fails,
-the application <span class="bcp14">MUST NOT</span> send the request and the identity provider
-<span class="bcp14">MUST</span> reject it as in <a href="#request-processing" class="auto internal xref">Section 5.1.1</a>.
-Both parties <span class="bcp14">MUST</span> retain the predecessor's configuration during
-approval. The application <span class="bcp14">MUST</span> prepare to handle the transition before
-it first collects the successor.<a href="#section-5.7.1-3" class="pilcrow">¶</a></p>
-</section>
-</div>
-<div id="replacement-completion">
-<section id="section-5.7.2">
-          <h4 id="name-completing-a-replacement">
-<a href="#section-5.7.2" class="section-number selfRef">5.7.2. </a><a href="#name-completing-a-replacement" class="section-name selfRef">Completing a Replacement</a>
-          </h4>
-<p id="section-5.7.2-1">Each party <span class="bcp14">MUST</span> repeat the checks in <a href="#replacement-checks" class="auto internal xref">Section 5.7.1</a> and verify
-that the reservation still belongs to the successor before activating
-it (<a href="#recheck" class="auto internal xref">Section 5.3.1</a>). It <span class="bcp14">MUST</span> order activation and withdrawal of the
-predecessor so that one takes effect first at that party.<a href="#section-5.7.2-1" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-5.7.2-2.1">
-              <p id="section-5.7.2-2.1.1">If the predecessor is withdrawn first, the party <span class="bcp14">MUST</span> also remove
-the successor if it is Requested, Pending or Approved (<a href="#unpair" class="auto internal xref">Section 5.5</a>).
-A late response cannot activate it. A party receiving a <code>delete</code>
-sends no reply <code>delete</code> for the named request. Cancellation of a
-distinct successor is a local removal of that successor.<a href="#section-5.7.2-2.1.1" class="pilcrow">¶</a></p>
-</li>
-            <li class="normal" id="section-5.7.2-2.2">
-              <p id="section-5.7.2-2.2.1">If the successor becomes Active first, withdrawal of the predecessor
-affects only the predecessor. The identity provider keeps both
-approvals effective until removal. The application <span class="bcp14">MUST</span> verify the
-successor's Pairing Token and activate the new service configuration
-before switching traffic and removing the predecessor. It then <span class="bcp14">MUST</span>
-withdraw the predecessor using the predecessor's <code>request_jti</code>
-and its original connection reference, if any (<a href="#unpair" class="auto internal xref">Section 5.5</a>).<a href="#section-5.7.2-2.2.1" class="pilcrow">¶</a></p>
-</li>
-            <li class="normal" id="section-5.7.2-2.3">
-              <p id="section-5.7.2-2.3.1">If the successor is declined, expires, fails or is removed before
-cutover, the party <span class="bcp14">MUST</span> undo any changes made for the successor
-alone. It <span class="bcp14">MUST</span> leave the predecessor in place if still active. It
-<span class="bcp14">MUST NOT</span> restore a withdrawn approval.<a href="#section-5.7.2-2.3.1" class="pilcrow">¶</a></p>
-</li>
-          </ul>
-<p id="section-5.7.2-3">Each party <span class="bcp14">MUST</span> release the reservation when either request reaches
-a final state. Losing a response to <code>create</code> does not release it.
-The application can collect using the successor's <code>request_jti</code>.
-While the original record for the successor remains active, repeated
-collection recovers the same terms (<a href="#collection" class="auto internal xref">Section 5.3</a>) even after the
-predecessor has been removed. To stop the entire service while the
-outcome is uncertain, a party <span class="bcp14">MUST</span> withdraw both outstanding requests
-by their respective identifiers.<a href="#section-5.7.2-3" class="pilcrow">¶</a></p>
-</section>
-</div>
+<p id="section-5.7-4">Payroll collects the new Pairing Token and activates the new approval.
+The audience of each ID-JAG selects the applicable approval
+(<a href="#assertion-grants" class="auto internal xref">Section 7.3</a>). After switching traffic, Payroll withdraws the
+old approval (<a href="#unpair" class="auto internal xref">Section 5.5</a>). The <code>delete</code> carries the original
+connection reference and sets <code>request_jti</code> to the <code>jti</code> of the old
+<code>create</code>. Retrying that <code>delete</code> cannot withdraw the new approval.<a href="#section-5.7-4" class="pilcrow">¶</a></p>
+<p id="section-5.7-5">When the same assertion could match both approvals, <a href="#paired-tenants" class="auto internal xref">Section 4.1</a>
+precludes overlap. The administrators can withdraw the old approval
+and then request the new one. This can interrupt service, for example
+when changing the subject mapping for ID-JAG (<a href="#replace" class="auto internal xref">Section 7.1.1</a>).<a href="#section-5.7-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="initiation">
@@ -2931,7 +2834,6 @@ record or to more than one. An enrollment request omits the member
 (<a href="#no-connection" class="auto internal xref">Section 6.5</a>). Every later message about that request or its
 service approval <span class="bcp14">MUST</span> carry the request's <code>connection</code> unchanged, or
 omit it when the request did, even after sign-in migration (<a href="#replace" class="auto internal xref">Section 7.1.1</a>).
-A replacement is a new request with its own reference (<a href="#replacement" class="auto internal xref">Section 5.7</a>).
 The recipient <span class="bcp14">MUST</span> reject a message that violates this rule. A <code>collect</code>
 and a Pairing Token are verified with the record bound to the request
 when present, and a <code>delete</code> as <a href="#unpair" class="auto internal xref">Section 5.5</a> describes. The members of
@@ -3089,9 +2991,9 @@ the keys its own specification names.<a href="#section-6.4-1" class="pilcrow">¶
         </h3>
 <p id="section-6.5-1">Without a connection the application <span class="bcp14">MUST</span> request only OpenID Connect
 or SAML sign-in (<a href="#capabilities" class="auto internal xref">Section 7</a>). The identity provider <span class="bcp14">MUST</span> reject
-any other service and any replacement in this mode. After enrollment,
-the application <span class="bcp14">MUST</span> use the resulting active connection for subsequent
-services. Each later service requires a separate request and approval.
+any other service in this mode. After enrollment, the application
+<span class="bcp14">MUST</span> use the resulting active connection for subsequent services.
+Each later service requires a separate request and approval.
 It does not repeat the tenant choice, browser return or confirmation.<a href="#section-6.5-1" class="pilcrow">¶</a></p>
 <p id="section-6.5-2">When the parties share no connection, Pairing Messages omit
 <code>connection</code>, and neither party has a record to verify the other
@@ -3245,14 +3147,16 @@ array. Each object has a <code>type</code> member and the shape of an authorizat
 details object (Section 2 of <span>[<a href="#RFC9396" class="cite xref">RFC9396</a>]</span>). The service definition
 specifies the other members and which party supplies each. A service
 also uses the relevant values of <code>app</code> and <code>idp</code> (<a href="#party-data" class="auto internal xref">Section 4.3</a>).<a href="#section-7-3" class="pilcrow">¶</a></p>
-<p id="section-7-4">A service definition <span class="bcp14">MUST</span> specify a distinct capability set, the party
-that enables each capability, how a validated assertion selects the
+<p id="section-7-4">Each capability type <span class="bcp14">MUST</span> belong to exactly one service in the
+Tenant Pairing Capabilities registry (<a href="#capability-registry" class="auto internal xref">Section 11.1</a>).
+A service definition <span class="bcp14">MUST</span> list its complete set of required types,
+the party that enables each, how a validated assertion selects the
 approval, and which connection the service depends on. Only sign-in
-can be established without a connection (<a href="#no-connection" class="auto internal xref">Section 6.5</a>).
-At activation each sign-in approval depends on the connection it
+can be established without a connection (<a href="#no-connection" class="auto internal xref">Section 6.5</a>).<a href="#section-7-4" class="pilcrow">¶</a></p>
+<p id="section-7-5">At activation each sign-in approval depends on the connection it
 establishes. Other services depend on the connection in their request.
 Removing one approval <span class="bcp14">MUST NOT</span> transfer another service to a different
-connection (<a href="#unpair" class="auto internal xref">Section 5.5</a>).<a href="#section-7-4" class="pilcrow">¶</a></p>
+connection (<a href="#unpair" class="auto internal xref">Section 5.5</a>).<a href="#section-7-5" class="pilcrow">¶</a></p>
 <div id="oidc-sign-in">
 <section id="section-7.1">
         <h3 id="name-openid-connect-sign-in">
@@ -3302,20 +3206,22 @@ identity provider administrator removes the SAML connection once the
 application no longer needs it.<a href="#section-7.1.1-2" class="pilcrow">¶</a></p>
 <p id="section-7.1.1-3">Only the new sign-in approval depends on the OIDC connection as a
 result of this migration. Removing SAML leaves that approval in place
-but ends services that still depend on SAML (<a href="#unpair" class="auto internal xref">Section 5.5</a>). For example,
-an ID-JAG approval obtained on SAML still uses its SAML subject
-mapping. To continue ID-JAG on OIDC, establish an approval using the
-OIDC connection. Verify subject continuity before changing the mapping.
-If grants for both mappings would have identical matching inputs,
-<a href="#replacement" class="auto internal xref">Section 5.7</a> rules out overlapping approvals. The administrators
-must then retire the old approval before activating the new one.<a href="#section-7.1.1-3" class="pilcrow">¶</a></p>
-<p id="section-7.1.1-4">Messages about the sign-in approval continue to carry its original
+and ends every approval that still depends on SAML (<a href="#unpair" class="auto internal xref">Section 5.5</a>).<a href="#section-7.1.1-3" class="pilcrow">¶</a></p>
+<p id="section-7.1.1-4">For example, Acme's ID-JAG approval continues to use its SAML subject
+mapping. Retiring SAML ends that approval. To use OIDC for ID-JAG,
+Payroll needs a separate approval on the OIDC connection. If the
+issuer, issuing tenant, audience and recipient tenant stay the same,
+Payroll cannot distinguish the two approvals (<a href="#changing-terms" class="auto internal xref">Section 5.7</a>).
+Before enabling a new mapping, the application <span class="bcp14">MUST</span> verify subject
+continuity and ensure that a grant issued under the old mapping
+cannot be attributed to a different user under the new one.<a href="#section-7.1.1-4" class="pilcrow">¶</a></p>
+<p id="section-7.1.1-5">Messages about the sign-in approval continue to carry its original
 SAML reference (<a href="#connection-reference" class="auto internal xref">Section 6.1</a>). After the provider removes
 the SAML record, the approval remains active but its Pairing Token can
 no longer be collected (<a href="#collection" class="auto internal xref">Section 5.3</a>). Either party can still
-withdraw that approval using <code>delete</code> (<a href="#unpair" class="auto internal xref">Section 5.5</a>).<a href="#section-7.1.1-4" class="pilcrow">¶</a></p>
-<p id="section-7.1.1-5">TODO: carry the rules of Sections 8 and 12.10 of <span>[<a href="#SAML-MIGRATION" class="cite xref">SAML-MIGRATION</a>]</span>
-into this document.<a href="#section-7.1.1-5" class="pilcrow">¶</a></p>
+withdraw that approval using <code>delete</code> (<a href="#unpair" class="auto internal xref">Section 5.5</a>).<a href="#section-7.1.1-5" class="pilcrow">¶</a></p>
+<p id="section-7.1.1-6">TODO: carry the rules of Sections 8 and 12.10 of <span>[<a href="#SAML-MIGRATION" class="cite xref">SAML-MIGRATION</a>]</span>
+into this document.<a href="#section-7.1.1-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -3368,33 +3274,45 @@ delivery context cannot identify one recipient tenant.<a href="#section-7.2-4" c
         <h3 id="name-identity-assertion-jwt-auth">
 <a href="#section-7.3" class="section-number selfRef">7.3. </a><a href="#name-identity-assertion-jwt-auth" class="section-name selfRef">Identity Assertion JWT Authorization Grants</a>
         </h3>
-<p id="section-7.3-1">The application matches a validated ID-JAG by issuer, issuing tenant
-when present, authorization server audience and recipient tenant when
-present. It <span class="bcp14">MUST</span> resolve the subject within that recipient tenant using
-the approved SSO mapping. A different authorization server audience can
-distinguish a replacement from the old approval (<a href="#replacement" class="auto internal xref">Section 5.7</a>).<a href="#section-7.3-1" class="pilcrow">¶</a></p>
+<p id="section-7.3-1">The application supplies the following member in both the
+<code>id_jag_audience</code> and <code>id_jag_issuer</code> objects.<a href="#section-7.3-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-7.3-2">
           <dt id="section-7.3-2.1">
-<code>id_jag_issuer</code>:</dt>
+<code>authorization_server</code>:</dt>
           <dd style="margin-left: 1.5em" id="section-7.3-2.2">
-            <p id="section-7.3-2.2.1">Enabled by the application, which records trust in ID-JAGs from
-<code>idp.issuer</code> and <code>idp.tenant</code> at <code>app.authorization_server</code>. It
-applies the paired tenants as <a href="#paired-tenants" class="auto internal xref">Section 4.1</a> describes.<a href="#section-7.3-2.2.1" class="pilcrow">¶</a></p>
+            <p id="section-7.3-2.2.1"><span class="bcp14">REQUIRED</span>. The issuer identifier of the application's resource
+authorization server. The two values <span class="bcp14">MUST</span> be identical, compared
+code point by code point. The application <span class="bcp14">MUST NOT</span> send a request
+with different values. The identity provider <span class="bcp14">MUST</span> reject a missing
+or mismatched value with <code>invalid_request</code> (<a href="#request-processing" class="auto internal xref">Section 5.1.1</a>).<a href="#section-7.3-2.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
 <dt id="section-7.3-2.3">
-<code>id_jag_audience</code>:</dt>
+<code>id_jag_issuer</code>:</dt>
           <dd style="margin-left: 1.5em" id="section-7.3-2.4">
-            <p id="section-7.3-2.4.1">Enabled by the identity provider, which records issuance of ID-JAGs
-for <code>app.authorization_server</code> and <code>app.tenant</code>, mapped to the
-connection. The identity provider issues ID-JAGs with <code>aud</code> set to
-<code>app.authorization_server</code>, <code>tenant</code> set to <code>idp.tenant</code>,
-and <code>aud_tenant</code> set to <code>app.tenant</code>, each tenant claim only when its
-member is present (Section 6.4 of
-<span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>).<a href="#section-7.3-2.4.1" class="pilcrow">¶</a></p>
+            <p id="section-7.3-2.4.1">Enabled by the application, which records trust in ID-JAGs from
+<code>idp.issuer</code> and <code>idp.tenant</code> at the server named by
+<code>authorization_server</code>. It applies the paired tenants as
+<a href="#paired-tenants" class="auto internal xref">Section 4.1</a> describes.<a href="#section-7.3-2.4.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-7.3-2.5">
+<code>id_jag_audience</code>:</dt>
+          <dd style="margin-left: 1.5em" id="section-7.3-2.6">
+            <p id="section-7.3-2.6.1">Enabled by the identity provider, which records issuance of ID-JAGs
+for <code>authorization_server</code> and <code>app.tenant</code>, mapped to the connection.
+It issues ID-JAGs with <code>aud</code> set to <code>authorization_server</code>, <code>tenant</code>
+set to <code>idp.tenant</code> and <code>aud_tenant</code> set to <code>app.tenant</code>, each tenant
+claim only when its member is present (Section 6.4 of
+<span>[<a href="#I-D.ietf-oauth-identity-assertion-authz-grant" class="cite xref">I-D.ietf-oauth-identity-assertion-authz-grant</a>]</span>).<a href="#section-7.3-2.6.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
+<p id="section-7.3-3">The application matches a validated ID-JAG by issuer, issuing tenant
+when present, authorization server audience and recipient tenant when
+present. It <span class="bcp14">MUST</span> resolve the subject within that recipient tenant using
+the approved SSO mapping. A different audience can distinguish grants
+during a change of authorization server (<a href="#changing-terms" class="auto internal xref">Section 5.7</a>).<a href="#section-7.3-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="workload-grants">
@@ -3407,8 +3325,8 @@ member is present (Section 6.4 of
 <code>wag_issuer</code>:</dt>
           <dd style="margin-left: 1.5em" id="section-7.4-1.2">
             <p id="section-7.4-1.2.1">Enabled by the application, which records <code>idp.issuer</code> and its tenant
-claim as a Workload Identity Provider at <code>app.authorization_server</code>.
-The application registers <code>idp.issuer</code> with its object's
+claim as a Workload Identity Provider at the server named by
+<code>authorization_server</code>. It registers <code>idp.issuer</code> with its object's
 <code>tenant_claim</code> and <code>idp.tenant</code> as the registration's distinguishing
 claim and value (Section 6.3 of
 <span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>), for <code>app.tenant</code>. Because the
@@ -3425,14 +3343,21 @@ claim and value when present, and the recipient context, including
 <span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>). It records issuer trust only;
 the keys and permissions (Sections 6.1 and 6.2 of that document) remain
 the authorization server's decision.<a href="#section-7.4-3" class="pilcrow">¶</a></p>
-<p id="section-7.4-4">The object of this capability has one member:<a href="#section-7.4-4" class="pilcrow">¶</a></p>
+<p id="section-7.4-4">The <code>wag_issuer</code> object carries the following service terms.<a href="#section-7.4-4" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-7.4-5">
           <dt id="section-7.4-5.1">
-<code>tenant_claim</code>:</dt>
+<code>authorization_server</code>:</dt>
           <dd style="margin-left: 1.5em" id="section-7.4-5.2">
-            <p id="section-7.4-5.2.1">Added by the identity provider. The name of the claim that carries
+            <p id="section-7.4-5.2.1"><span class="bcp14">REQUIRED</span>. The issuer identifier of the application's resource
+authorization server, supplied by the application.<a href="#section-7.4-5.2.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-7.4-5.3">
+<code>tenant_claim</code>:</dt>
+          <dd style="margin-left: 1.5em" id="section-7.4-5.4">
+            <p id="section-7.4-5.4.1">Added by the identity provider. The name of the claim that carries
 <code>idp.tenant</code>, when it is not <code>tenant</code> (Section 6.3 of
-<span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>). Default <code>tenant</code>.<a href="#section-7.4-5.2.1" class="pilcrow">¶</a></p>
+<span>[<a href="#I-D.carleton-workload-authz-grant" class="cite xref">I-D.carleton-workload-authz-grant</a>]</span>). Default <code>tenant</code>.<a href="#section-7.4-5.4.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -3714,13 +3639,111 @@ for the <code>PairingInitiation</code> and <code>PairingClient</code> elements.<
 </li>
         <li class="normal" id="section-11-2.5">
           <p id="section-11-2.5.1">JSON Web Token Claims: <code>connection</code>, <code>op</code>, <code>capabilities</code>,
-<code>request_jti</code>, <code>replaces</code>, <code>idp_tenant</code>, <code>idp</code>, <code>app</code>.<a href="#section-11-2.5.1" class="pilcrow">¶</a></p>
+<code>request_jti</code>, <code>idp_tenant</code>, <code>idp</code>, <code>app</code>.<a href="#section-11-2.5.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-11-2.6">
           <p id="section-11-2.6.1">New registries: Tenant Pairing Connection Types and Tenant Pairing
-Capabilities.<a href="#section-11-2.6.1" class="pilcrow">¶</a></p>
+Capabilities (<a href="#capability-registry" class="auto internal xref">Section 11.1</a>).<a href="#section-11-2.6.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
+<div id="capability-registry">
+<section id="section-11.1">
+        <h3 id="name-tenant-pairing-capabilities">
+<a href="#section-11.1" class="section-number selfRef">11.1. </a><a href="#name-tenant-pairing-capabilities" class="section-name selfRef">Tenant Pairing Capabilities</a>
+        </h3>
+<p id="section-11.1-1">Each entry records a unique capability type, its service, the party
+that enables it and a reference to the service definition. The Service
+column groups the types required in one request (<a href="#capabilities" class="auto internal xref">Section 7</a>).
+The service name is a registry label. Only the capability types appear
+in the <code>capabilities</code> array as <code>type</code> values.<a href="#section-11.1-1" class="pilcrow">¶</a></p>
+<span id="name-initial-tenant-pairing-capa"></span><table class="center" id="table-6">
+          <caption>
+<a href="#table-6" class="selfRef">Table 6</a>:
+<a href="#name-initial-tenant-pairing-capa" class="selfRef">Initial Tenant Pairing Capabilities</a>
+          </caption>
+<thead>
+            <tr>
+              <th class="text-left" rowspan="1" colspan="1">Type</th>
+              <th class="text-left" rowspan="1" colspan="1">Service</th>
+              <th class="text-left" rowspan="1" colspan="1">Enabled by</th>
+              <th class="text-left" rowspan="1" colspan="1">Reference</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>oidc_client</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">OpenID Connect sign-in</td>
+              <td class="text-left" rowspan="1" colspan="1">Identity provider</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#oidc-sign-in" class="auto internal xref">Section 7.1</a>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>oidc_issuer</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">OpenID Connect sign-in</td>
+              <td class="text-left" rowspan="1" colspan="1">Application</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#oidc-sign-in" class="auto internal xref">Section 7.1</a>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>saml_sp</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">SAML sign-in</td>
+              <td class="text-left" rowspan="1" colspan="1">Identity provider</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#saml-sign-in" class="auto internal xref">Section 7.2</a>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>saml_idp</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">SAML sign-in</td>
+              <td class="text-left" rowspan="1" colspan="1">Application</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#saml-sign-in" class="auto internal xref">Section 7.2</a>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>id_jag_audience</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">ID-JAG</td>
+              <td class="text-left" rowspan="1" colspan="1">Identity provider</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#assertion-grants" class="auto internal xref">Section 7.3</a>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>id_jag_issuer</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">ID-JAG</td>
+              <td class="text-left" rowspan="1" colspan="1">Application</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#assertion-grants" class="auto internal xref">Section 7.3</a>
+</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">
+                <code>wag_issuer</code>
+</td>
+              <td class="text-left" rowspan="1" colspan="1">Workload issuer trust</td>
+              <td class="text-left" rowspan="1" colspan="1">Application</td>
+              <td class="text-left" rowspan="1" colspan="1">
+                <a href="#workload-grants" class="auto internal xref">Section 7.4</a>
+</td>
+            </tr>
+          </tbody>
+        </table>
+</section>
+</div>
 </section>
 </div>
 <div id="sec-combined-references">
@@ -3942,6 +3965,20 @@ other still holds an approval. A <code>collect</code> answers <code>invalid_gran
 both for a removed request and for an active approval whose original
 connection record is gone (<a href="#replace" class="auto internal xref">Section 7.1.1</a>), so it cannot serve as that
 indication.<a href="#appendix-A-1.16.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="appendix-A-1.17">
+          <p id="appendix-A-1.17.1">Whether to allow workload issuer trust without an SSO connection
+when the Workload Identity Provider does not provide sign-in.
+What evidence would bind the two tenants, and what would end the
+approval in the absence of a connection (<a href="#no-connection" class="auto internal xref">Section 6.5</a>,
+<a href="#workload-grants" class="auto internal xref">Section 7.4</a>)?<a href="#appendix-A-1.17.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="appendix-A-1.18">
+          <p id="appendix-A-1.18.1">Whether an ID-JAG carrying both <code>sub</code> and a SAML NameID in <code>sub_id</code>
+could support a change of subject mapping without interrupting
+service (<a href="#replace" class="auto internal xref">Section 7.1.1</a>, <a href="#assertion-grants" class="auto internal xref">Section 7.3</a>). How would the parties
+verify that both identify the same user and handle grants issued
+before the change?<a href="#appendix-A-1.18.1" class="pilcrow">¶</a></p>
 </li>
       </ol>
 </section>

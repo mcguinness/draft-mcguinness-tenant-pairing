@@ -4,8 +4,8 @@
 
 TBD Working Group                                          K. McGuinness
 Internet-Draft                                               Independent
-Intended status: Informational                          11 December 2026
-Expires: 14 June 2027
+Intended status: Informational                          12 December 2026
+Expires: 15 June 2027
 
 
                   Tenant Pairing for Identity Services
@@ -47,7 +47,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 14 June 2027.
+   This Internet-Draft will expire on 15 June 2027.
 
 Copyright Notice
 
@@ -79,9 +79,7 @@ Table of Contents
      5.4.  Pairing Token
      5.5.  Withdrawing a Service Approval
      5.6.  Request States
-     5.7.  Replacing a Service Approval
-       5.7.1.  Accepting a Replacement
-       5.7.2.  Completing a Replacement
+     5.7.  Changing Service Terms
      5.8.  Starting a Pairing at the Identity Provider
    6.  Verifying the Parties
      6.1.  Connection Reference
@@ -109,6 +107,7 @@ Table of Contents
      9.10. Client ID Metadata Document Retrieval
    10. Privacy Considerations
    11. IANA Considerations
+     11.1.  Tenant Pairing Capabilities
    12. References
      12.1.  Normative References
      12.2.  Informative References
@@ -167,7 +166,7 @@ Table of Contents
    defines how each party uses the value.
 
    Section 4 describes the tenants and their service approvals.
-   Section 5 defines how to obtain, replace and withdraw an approval.
+   Section 5 defines how to obtain and withdraw service approvals.
    Section 6 defines how the parties verify each other, and Section 7
    defines the services.
 
@@ -250,7 +249,9 @@ Table of Contents
 
    Pairing:  The relationship between one identity provider tenant and
       one application tenant, including the service approvals between
-      them (Section 4.1).
+      them (Section 4.1).  Each party derives the pairing locally from
+      the verified requests and approvals.  The parties exchange neither
+      a pairing record nor a pairing identifier.
 
    Capability:  A named action that one party enables for the other,
       such as issuing identity assertion grants for an audience
@@ -350,13 +351,19 @@ Table of Contents
 
 4.1.  Paired Tenants
 
-   The identity provider identifies its tenant by idp.issuer and, for a
-   shared issuer, idp.tenant.  The application identifies its tenant
-   within its own records and states it in app.tenant when either the
-   application or its authorization server serves several tenants.  The
-   resource authorization server belongs to the terms of a service that
-   uses it (Section 4.3).  An application establishing sign-in need not
-   operate an authorization server.
+   The identity provider's side of the pairing is its Party Identifier
+   (idp.issuer) and, when present, idp.tenant.  The application's side
+   is its Party Identifier (app.client_id) and, when present,
+   app.tenant.  A client identifier assigned by an OpenID Provider is
+   scoped to that provider's issuer.  Section 4.3 specifies when each
+   tenant identifier is required.
+
+   The resource authorization server is a term of the service that uses
+   it (Section 7.3, Section 7.4).  An application can establish sign-in
+   without operating an authorization server.  When an application
+   changes authorization servers, it MUST verify from its own records
+   that the new server serves the intended local tenant.  Equal tenant
+   strings at different servers alone are insufficient.
 
    Each party states only its own tenant, and takes it from its own
    records: the tenant that holds its record of the connection, or, for
@@ -382,10 +389,12 @@ Table of Contents
    ambiguity using the inputs of that service (Section 7) before sending
    the request when it has those inputs, and again before activation.
    If an assertion could match two approvals, the application MUST NOT
-   activate the new request and MUST remove it if already sent
-   (Section 5.5).  Distinct services can share the same tenants.  For
-   example, an ID Token and an ID-JAG are processed under different
-   approvals.
+   send the new request.  If the application discovers the conflict
+   after sending the request, it MUST remove the new request without
+   activating it (Section 5.5).
+
+   Distinct services can share the same tenants.  For example, an ID
+   Token and an ID-JAG are processed under different approvals.
 
 4.2.  What an Approval Covers
 
@@ -443,22 +452,25 @@ Table of Contents
    (Section 5.4).  Any other value that a capability uses is a member of
    that capability's object (Section 7).
 
-    +==============================+==================+==============+
-    | Member                       | Carried in       | Defined in   |
-    +==============================+==================+==============+
-    | issuer, tenant               | idp              | This section |
-    +------------------------------+------------------+--------------+
-    | client_id,                   | app              | This section |
-    | authorization_server, tenant |                  |              |
-    +------------------------------+------------------+--------------+
-    | saml_metadata_uri            | saml_sp and      | Section 7.2  |
-    |                              | saml_idp objects |              |
-    +------------------------------+------------------+--------------+
-    | tenant_claim                 | wag_issuer       | Section 7.4  |
-    |                              | object           |              |
-    +------------------------------+------------------+--------------+
+      +======================+=======================+==============+
+      | Member               | Carried in            | Defined in   |
+      +======================+=======================+==============+
+      | issuer, tenant       | idp                   | This section |
+      +----------------------+-----------------------+--------------+
+      | client_id, tenant    | app                   | This section |
+      +----------------------+-----------------------+--------------+
+      | authorization_server | id_jag_audience and   | Section 7.3  |
+      |                      | id_jag_issuer objects |              |
+      +----------------------+-----------------------+--------------+
+      | authorization_server | wag_issuer object     | Section 7.4  |
+      +----------------------+-----------------------+--------------+
+      | saml_metadata_uri    | saml_sp and saml_idp  | Section 7.2  |
+      |                      | objects               |              |
+      +----------------------+-----------------------+--------------+
+      | tenant_claim         | wag_issuer object     | Section 7.4  |
+      +----------------------+-----------------------+--------------+
 
-                                 Table 1
+                                  Table 1
 
    idp:  JSON object with the identity provider's data, containing:
 
@@ -472,10 +484,6 @@ Table of Contents
    app:  JSON object with the application's data, containing:
 
       *  client_id: REQUIRED.  Its Party Identifier.
-
-      *  authorization_server: the issuer identifier of its resource
-         authorization server.  REQUIRED for ID-JAG and workload issuer
-         trust.  OPTIONAL for sign-in.
 
       *  tenant: its tenant identifier.  REQUIRED when the application
          or the named authorization server serves several tenants.  For
@@ -511,11 +519,6 @@ Table of Contents
       carries the members the application supplies.  Order is
       immaterial.
 
-   replaces:  OPTIONAL.  The jti of the create request for the active
-      service approval to replace (Section 5.7).  The application MUST
-      omit this member from requests without a connection and from
-      collect and delete requests.
-
    redirect_uri, state:  REQUIRED when the request names no connection,
       and ignored otherwise.  Where the administrator's user agent
       returns, and an opaque value bound to the administrator's session
@@ -525,14 +528,14 @@ Table of Contents
       connection.  The identity provider tenant that the application's
       administrator expects to pair with (Section 6.5).
 
-   The application's administrator MUST approve the entire request,
-   including any replacement, before the application sends it.  The
-   application MUST send a separate request with a distinct jti for each
-   service.  Both parties MUST check that the proposal contains the
-   complete capability set of exactly one service.  If setup would
-   require taking control of independently managed configuration, the
-   application MUST NOT send the request and the identity provider MUST
-   reject it.
+   The application's administrator MUST approve the entire request
+   before the application sends it.  The application MUST send a
+   separate request with a distinct jti for each service.  Both parties
+   MUST check that the proposal contains the complete capability set of
+   exactly one service.  If setup would require taking control of
+   independently managed configuration, the application MUST NOT send
+   the request and the identity provider MUST reject it at create with
+   invalid_request (Section 5.1.1).
 
 5.1.1.  Request Processing
 
@@ -556,16 +559,16 @@ Table of Contents
    4.  Verify that the capability types form exactly one complete
        service (Section 7), with no duplicate, missing or extra type.
        If the request names no connection, verify that it proposes sign-
-       in and omits replaces (Section 6.5).  Check support for the
-       service, the required members of app and each capability object,
-       and that enabling it would not take over independently managed
-       configuration.
+       in (Section 6.5).  Check support for the service and verify the
+       required members of app and each capability object against the
+       service definition, including any constraints across objects
+       (Section 7.3).  Verify that enabling the service would not take
+       over independently managed configuration.
 
    5.  Determine its own tenant as Section 4.1 requires.
 
    6.  Verify that no request it retains from this application has the
-       same jti.  For a replacement, perform the checks and reserve the
-       predecessor as in Section 5.7 when accepting the request.
+       same jti.
 
    If verification of the signature fails, the identity provider
    responds with HTTP status 401 and the error code invalid_client.  If
@@ -617,17 +620,14 @@ Table of Contents
 
    An authorized user is shown the connection, the application's Party
    Identifier, both tenants, the service, the party that enables each
-   capability and the values each capability uses (Section 4.2).  For a
-   replacement, both parties MUST show their administrators the old and
-   new terms together when asking for approval.
+   capability and the values each capability uses (Section 4.2).
 
    The administrator approves the entire request or declines it.  The
    identity provider MUST NOT approve a subset of the capabilities.  It
    MAY approve without asking only when a policy recorded beforehand by
    an identity provider administrator covers the connection, the
-   application and the entire request, including any replacement.  A
-   party that presents several requests together MUST record a separate
-   decision for each.
+   application and the entire request.  A party that presents several
+   requests together MUST record a separate decision for each.
 
    Approval in the identity provider's console shows that an authorized
    administrator at each party acted on the same verified request.  It
@@ -705,9 +705,6 @@ Table of Contents
    3.  The provider still supports the complete service and can enable
        its part without taking over independently managed configuration.
 
-   4.  For a replacement, the predecessor is still Active, the successor
-       holds the reservation and the checks in Section 5.7.1 still pass.
-
    The collect that activates the request is verified with a Pairing Key
    that the current record gives (Section 6.3): a key that the
    application has rotated since create is accepted, and one that the
@@ -728,9 +725,8 @@ Table of Contents
    Before activating, the application MUST verify that its own
    connection record, when applicable, is still active in the same
    tenant and still names the key, or the origin of the key, it used to
-   verify the Pairing Token.  It MUST repeat the checks for ambiguity,
-   configuration ownership and, where applicable, replacement
-   (Section 4.1, Section 5.1, Section 5.7).
+   verify the Pairing Token.  It MUST repeat the checks for ambiguity
+   (Section 4.1) and configuration ownership (Section 5.1).
 
 5.4.  Pairing Token
 
@@ -740,9 +736,6 @@ Table of Contents
 
    request_jti:  REQUIRED.  The jti of the create request that the token
       answers.
-
-   replaces:  REQUIRED if present in the create request and otherwise
-      omitted.  Its value MUST equal the value in that request.
 
    capabilities:  REQUIRED.  JSON array containing the complete set of
       proposed capability objects.  Each object is unchanged except for
@@ -757,8 +750,7 @@ Table of Contents
    1.  request_jti names a create request to that identity provider that
        is still Requested (Section 5.6).
 
-   2.  connection and replaces each have the same presence and value as
-       in that request.
+   2.  connection has the same presence and value as in that request.
 
    3.  The set of capability types equals the requested set.  Each type
        occurs exactly once.  Order is immaterial.
@@ -828,9 +820,9 @@ Table of Contents
 
    A party that removes a connection MUST remove every nonfinal request
    bound to it that it has not activated and every active approval that
-   still depends on it.  It MUST leave all other approvals in place,
-   subject to Section 5.7.  To end all services in a pairing, a party
-   withdraws each approval separately.
+   still depends on it.  It MUST leave all other approvals in place.  To
+   end all services in a pairing, a party withdraws each approval
+   separately.
 
 5.6.  Request States
 
@@ -857,11 +849,6 @@ Table of Contents
    identity provider disables whatever it had enabled for it.  Declined,
    Expired, Failed, and Removed are final.
 
-   At both parties, the reservation and removal rules in Section 5.7
-   apply to the changes in these tables.  Each resulting removal follows
-   the Removal row for the affected request.  A received delete follows
-   the delete row only for the request it names.
-
    For an Approved request without a connection, presenting the correct
    code is a durable change of its own.  Once a collect has been
    verified, the identity provider records a correct code in it as
@@ -870,95 +857,94 @@ Table of Contents
    slow_down for collecting more often than interval.  The collect that
    presents the code can therefore also activate the request.
 
-   +============+=========+=======+===========+=======================+
-   |Event       |In state |Checks |Change     | Response              |
-   +============+=========+=======+===========+=======================+
-   |create      |None     |Section|Pending,   | 201                   |
-   |            |         |5.1.1  |reserving  |                       |
-   |            |         |       |predecessor|                       |
-   |            |         |       |if present |                       |
-   +------------+---------+-------+-----------+-----------------------+
-   |Binding, no |Pending, |Section|Pending,   | None                  |
-   |connection  |not bound|6.5    |bound to a |                       |
-   |            |         |       |tenant     |                       |
-   +------------+---------+-------+-----------+-----------------------+
-   |Decision    |Pending  |Section|Approved or| None                  |
-   |            |         |5.2    |Declined   |                       |
-   +------------+---------+-------+-----------+-----------------------+
-   |Timeout     |Pending, |None   |Expired,   | None                  |
-   |            |Approved |       |disabling  |                       |
-   |            |         |       |what it    |                       |
-   |            |         |       |enabled    |                       |
-   +------------+---------+-------+-----------+-----------------------+
-   |collect,    |Active   |Section|None       | invalid_grant         |
-   |named record|         |5.3    |           |                       |
-   |no longer   |         |       |           |                       |
-   |active      |         |       |           |                       |
-   +------------+---------+-------+-----------+-----------------------+
-   |collect, key|Pending, |Section|None       | slow_down             |
-   |unavailable |Approved,|5.3    |           |                       |
-   |            |Active   |       |           |                       |
-   +------------+---------+-------+-----------+-----------------------+
-   |collect that|Pending, |Section|None       | 401 invalid_client    |
-   |fails       |Approved,|5.3    |           |                       |
-   |verification|Active   |       |           |                       |
-   +------------+---------+-------+-----------+-----------------------+
-   |collect     |Pending  |Section|None       | authorization_pending |
-   |            |         |5.3    |           |                       |
-   +------------+---------+-------+-----------+-----------------------+
-   |collect with|Approved,|Section|Failed     | invalid_grant         |
-   |a wrong or  |code not |6.5    |           |                       |
-   |expired     |presented|       |           |                       |
-   |code, no    |         |       |           |                       |
-   |connection  |         |       |           |                       |
-   +------------+---------+-------+-----------+-----------------------+
-   |collect     |Approved,|Section|None       | authorization_pending |
-   |without the |code not |6.5    |           |                       |
-   |code, no    |presented|       |           |                       |
-   |connection  |         |       |           |                       |
-   +------------+---------+-------+-----------+-----------------------+
-   |collect, re-|Approved |Section|Failed,    | invalid_grant         |
-   |check fails |         |5.3.1  |disabling  |                       |
-   |            |         |       |what it    |                       |
-   |            |         |       |enabled    |                       |
-   +------------+---------+-------+-----------+-----------------------+
-   |collect,    |Approved |Section|None       | slow_down             |
-   |document    |         |5.3.1  |           |                       |
-   |unavailable |         |       |           |                       |
-   |or enabling |         |       |           |                       |
-   |cannot      |         |       |           |                       |
-   |complete    |         |       |           |                       |
-   +------------+---------+-------+-----------+-----------------------+
-   |collect     |Approved |Section|Active     | First Pairing Token   |
-   |            |         |5.3,   |           |                       |
-   |            |         |Section|           |                       |
-   |            |         |5.3.1  |           |                       |
-   +------------+---------+-------+-----------+-----------------------+
-   |collect     |Active   |Section|None       | Same Pairing Token,   |
-   |            |         |5.3    |           | newly signed          |
-   +------------+---------+-------+-----------+-----------------------+
-   |collect     |Declined |Section|None       | access_denied         |
-   |            |         |5.3    |           |                       |
-   +------------+---------+-------+-----------+-----------------------+
-   |collect     |Expired  |Section|None       | expired_token         |
-   |            |         |5.3    |           |                       |
-   +------------+---------+-------+-----------+-----------------------+
-   |collect     |Failed,  |None   |None       | invalid_grant         |
-   |            |Removed, |       |           |                       |
-   |            |or none  |       |           |                       |
-   +------------+---------+-------+-----------+-----------------------+
-   |Removal     |Pending, |Section|Removed,   | None                  |
-   |            |Approved,|5.5    |disabling  |                       |
-   |            |Active   |       |what it    |                       |
-   |            |         |       |enabled;   |                       |
-   |            |         |       |sends      |                       |
-   |            |         |       |delete     |                       |
-   +------------+---------+-------+-----------+-----------------------+
-   |delete      |Pending, |Section|Removed,   | 204                   |
-   |            |Approved,|5.5    |disabling  |                       |
-   |            |Active   |       |what it    |                       |
-   |            |         |       |enabled    |                       |
-   +------------+---------+-------+-----------+-----------------------+
+   +==============+=========+=======+=========+=======================+
+   | Event        |In state |Checks |Change   | Response              |
+   +==============+=========+=======+=========+=======================+
+   | create       |None     |Section|Pending  | 201                   |
+   |              |         |5.1.1  |         |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | Binding, no  |Pending, |Section|Pending, | None                  |
+   | connection   |not bound|6.5    |bound to |                       |
+   |              |         |       |a tenant |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | Decision     |Pending  |Section|Approved | None                  |
+   |              |         |5.2    |or       |                       |
+   |              |         |       |Declined |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | Timeout      |Pending, |None   |Expired, | None                  |
+   |              |Approved |       |disabling|                       |
+   |              |         |       |what it  |                       |
+   |              |         |       |enabled  |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | collect,     |Active   |Section|None     | invalid_grant         |
+   | named record |         |5.3    |         |                       |
+   | no longer    |         |       |         |                       |
+   | active       |         |       |         |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | collect, key |Pending, |Section|None     | slow_down             |
+   | unavailable  |Approved,|5.3    |         |                       |
+   |              |Active   |       |         |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | collect that |Pending, |Section|None     | 401 invalid_client    |
+   | fails        |Approved,|5.3    |         |                       |
+   | verification |Active   |       |         |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | collect      |Pending  |Section|None     | authorization_pending |
+   |              |         |5.3    |         |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | collect with |Approved,|Section|Failed   | invalid_grant         |
+   | a wrong or   |code not |6.5    |         |                       |
+   | expired      |presented|       |         |                       |
+   | code, no     |         |       |         |                       |
+   | connection   |         |       |         |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | collect      |Approved,|Section|None     | authorization_pending |
+   | without the  |code not |6.5    |         |                       |
+   | code, no     |presented|       |         |                       |
+   | connection   |         |       |         |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | collect, re- |Approved |Section|Failed,  | invalid_grant         |
+   | check fails  |         |5.3.1  |disabling|                       |
+   |              |         |       |what it  |                       |
+   |              |         |       |enabled  |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | collect,     |Approved |Section|None     | slow_down             |
+   | document     |         |5.3.1  |         |                       |
+   | unavailable  |         |       |         |                       |
+   | or enabling  |         |       |         |                       |
+   | cannot       |         |       |         |                       |
+   | complete     |         |       |         |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | collect      |Approved |Section|Active   | First Pairing Token   |
+   |              |         |5.3,   |         |                       |
+   |              |         |Section|         |                       |
+   |              |         |5.3.1  |         |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | collect      |Active   |Section|None     | Same Pairing Token,   |
+   |              |         |5.3    |         | newly signed          |
+   +--------------+---------+-------+---------+-----------------------+
+   | collect      |Declined |Section|None     | access_denied         |
+   |              |         |5.3    |         |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | collect      |Expired  |Section|None     | expired_token         |
+   |              |         |5.3    |         |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | collect      |Failed,  |None   |None     | invalid_grant         |
+   |              |Removed, |       |         |                       |
+   |              |or none  |       |         |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | Removal      |Pending, |Section|Removed, | None                  |
+   |              |Approved,|5.5    |disabling|                       |
+   |              |Active   |       |what it  |                       |
+   |              |         |       |enabled; |                       |
+   |              |         |       |sends    |                       |
+   |              |         |       |delete   |                       |
+   +--------------+---------+-------+---------+-----------------------+
+   | delete       |Pending, |Section|Removed, | 204                   |
+   |              |Approved,|5.5    |disabling|                       |
+   |              |Active   |       |what it  |                       |
+   |              |         |       |enabled  |                       |
+   +--------------+---------+-------+---------+-----------------------+
 
              Table 2: Request States at the Identity Provider
 
@@ -969,164 +955,93 @@ Table of Contents
    Ended when the identity provider rejects the request at creation,
    declines it or lets it expire.
 
-   +===============+=============+=========+===============+==========+
-   | Event         | In state    | Checks  | Change        | Response |
-   +===============+=============+=========+===============+==========+
-   | create        | Requested   | Section | Ended         | None     |
-   | rejected      |             | 5.1.1   |               |          |
-   +---------------+-------------+---------+---------------+----------+
-   | Pairing       | Requested   | Section | Removed;      | None     |
-   | Token, checks |             | 5.4,    | sends delete  |          |
-   | fail          |             | Section |               |          |
-   |               |             | 5.3.1   |               |          |
-   +---------------+-------------+---------+---------------+----------+
-   | Pairing       | Requested   | Section | Active, then  | None     |
-   | Token,        |             | 5.4,    | remove        |          |
-   | replacement   |             | Section | predecessor   |          |
-   |               |             | 5.3.1   | (Section 5.7) |          |
-   +---------------+-------------+---------+---------------+----------+
-   | Pairing Token | Requested   | Section | Active, or    | None     |
-   |               |             | 5.4,    | Confirming    |          |
-   |               |             | Section | without a     |          |
-   |               |             | 5.3.1   | connection    |          |
-   +---------------+-------------+---------+---------------+----------+
-   | Confirmation  | Confirming  | Section | Active        | None     |
-   |               |             | 6.5     |               |          |
-   +---------------+-------------+---------+---------------+----------+
-   | Decline,      | Confirming  | Section | Removed;      | None     |
-   | timeout, or   |             | 6.5     | sends delete  |          |
-   | idp_tenant    |             |         |               |          |
-   | mismatch      |             |         |               |          |
-   +---------------+-------------+---------+---------------+----------+
-   | access_denied | Requested   | None    | Ended         | None     |
-   | or            |             |         |               |          |
-   | expired_token |             |         |               |          |
-   +---------------+-------------+---------+---------------+----------+
-   | invalid_grant | Requested   | None    | Removed;      | None     |
-   |               |             |         | sends delete  |          |
-   +---------------+-------------+---------+---------------+----------+
-   | Removal       | Requested,  | Section | Removed,      | None     |
-   |               | Confirming, | 5.5     | disabling if  |          |
-   |               | Active      |         | Active; sends |          |
-   |               |             |         | delete        |          |
-   +---------------+-------------+---------+---------------+----------+
-   | delete        | Requested,  | Section | Removed,      | 204      |
-   |               | Confirming, | 5.5     | disabling if  |          |
-   |               | Active      |         | Active        |          |
-   +---------------+-------------+---------+---------------+----------+
+    +===============+=============+=========+==============+==========+
+    | Event         | In state    | Checks  | Change       | Response |
+    +===============+=============+=========+==============+==========+
+    | create        | Requested   | Section | Ended        | None     |
+    | rejected      |             | 5.1.1   |              |          |
+    +---------------+-------------+---------+--------------+----------+
+    | Pairing       | Requested   | Section | Removed;     | None     |
+    | Token, checks |             | 5.4,    | sends delete |          |
+    | fail          |             | Section |              |          |
+    |               |             | 5.3.1   |              |          |
+    +---------------+-------------+---------+--------------+----------+
+    | Pairing Token | Requested   | Section | Active, or   | None     |
+    |               |             | 5.4,    | Confirming   |          |
+    |               |             | Section | without a    |          |
+    |               |             | 5.3.1   | connection   |          |
+    +---------------+-------------+---------+--------------+----------+
+    | Confirmation  | Confirming  | Section | Active       | None     |
+    |               |             | 6.5     |              |          |
+    +---------------+-------------+---------+--------------+----------+
+    | Decline,      | Confirming  | Section | Removed;     | None     |
+    | timeout, or   |             | 6.5     | sends delete |          |
+    | idp_tenant    |             |         |              |          |
+    | mismatch      |             |         |              |          |
+    +---------------+-------------+---------+--------------+----------+
+    | access_denied | Requested   | None    | Ended        | None     |
+    | or            |             |         |              |          |
+    | expired_token |             |         |              |          |
+    +---------------+-------------+---------+--------------+----------+
+    | invalid_grant | Requested   | None    | Removed;     | None     |
+    |               |             |         | sends delete |          |
+    +---------------+-------------+---------+--------------+----------+
+    | Removal       | Requested,  | Section | Removed,     | None     |
+    |               | Confirming, | 5.5     | disabling if |          |
+    |               | Active      |         | Active;      |          |
+    |               |             |         | sends delete |          |
+    +---------------+-------------+---------+--------------+----------+
+    | delete        | Requested,  | Section | Removed,     | 204      |
+    |               | Confirming, | 5.5     | disabling if |          |
+    |               | Active      |         | Active       |          |
+    +---------------+-------------+---------+--------------+----------+
 
-                Table 3: Request States at the Application
+                 Table 3: Request States at the Application
 
    The application sends delete after invalid_grant because the identity
    provider can hold a request Active after removing the record it was
    bound to (Section 7.1.1).
 
-5.7.  Replacing a Service Approval
+5.7.  Changing Service Terms
 
-   To change approved terms while a service is in use, the application
-   sends a new create request for the complete service.  It assigns a
-   fresh jti and sets replaces to the jti of the original create
-   request.  The new request is the successor and the approval it names
-   is the predecessor.  The successor MUST name a connection even if the
-   predecessor was established by enrollment.  A collect for the
-   successor and the resulting Pairing Token name the successor in
-   request_jti.
+   To change a service's terms, the application sends a new create
+   request for the complete service with a fresh jti.  The two requests
+   are independent.  The outcome of the new request has no effect on the
+   old approval.
 
-   For example, Payroll moves its API to a new authorization server.  It
-   proposes both id_jag_audience and id_jag_issuer again, names the new
-   server in app.authorization_server and the old approval in replaces.
-   The old audience remains usable while the administrators consider the
-   new one.  The two audiences distinguish the grants during the
-   transition.  These are the relevant members of Payroll's new create
-   request.
+   When the parties can operate both configurations concurrently and
+   distinguish the traffic for each, they can keep the old approval
+   active during setup.  For example, Payroll moves its API to a new
+   authorization server.  Its new create request includes these members.
 
    {
-     "replaces": "heTn3rGVFWuEmnc5ohCSeg",
      "app": {
        "client_id": "https://payroll.example/client.json",
-       "authorization_server": "https://new-as.payroll.example",
        "tenant": "P42"
      },
      "capabilities": [
-       {"type": "id_jag_audience"},
-       {"type": "id_jag_issuer"}
+       {
+         "type": "id_jag_audience",
+         "authorization_server": "https://new-as.payroll.example"
+       },
+       {
+         "type": "id_jag_issuer",
+         "authorization_server": "https://new-as.payroll.example"
+       }
      ]
    }
 
-5.7.1.  Accepting a Replacement
+   Payroll collects the new Pairing Token and activates the new
+   approval.  The audience of each ID-JAG selects the applicable
+   approval (Section 7.3).  After switching traffic, Payroll withdraws
+   the old approval (Section 5.5).  The delete carries the original
+   connection reference and sets request_jti to the jti of the old
+   create.  Retrying that delete cannot withdraw the new approval.
 
-   Before sending the request and before accepting it, respectively, the
-   application and the identity provider MUST each verify that:
-
-   1.  The peer's Party Identifier and replaces identify an Active
-       approval for the same service and the same two tenants.  Each
-       party verifies continuity against its own records.  Equal tenant
-       strings at different authorization servers alone are
-       insufficient.
-
-   2.  The new request independently meets the requirements for that
-       service and its connection.  If its subject mapping changes, each
-       party MUST verify that the new mapping identifies the same users
-       in the same tenants before proceeding.
-
-   3.  Both configurations can operate concurrently and each party can
-       distinguish the traffic for each approval.  The application
-       checks Section 4.1 across both configurations.  A party MUST
-       reject the replacement if both approvals could match the same
-       assertion or if enabling one would overwrite configuration needed
-       by the other.
-
-   4.  Retiring the predecessor will leave the successor's dependency
-       intact.  A party MUST reject a replacement that would remove a
-       connection still needed by another service.  While that
-       connection is reserved for retirement, the party MUST NOT accept
-       new requests that depend on it.
-
-   Each party MUST record the request and reserve the predecessor for
-   this successor in one atomic step, before sending or accepting the
-   request.  It MUST reject a competing replacement.  If a check fails,
-   the application MUST NOT send the request and the identity provider
-   MUST reject it as in Section 5.1.1.  Both parties MUST retain the
-   predecessor's configuration during approval.  The application MUST
-   prepare to handle the transition before it first collects the
-   successor.
-
-5.7.2.  Completing a Replacement
-
-   Each party MUST repeat the checks in Section 5.7.1 and verify that
-   the reservation still belongs to the successor before activating it
-   (Section 5.3.1).  It MUST order activation and withdrawal of the
-   predecessor so that one takes effect first at that party.
-
-   *  If the predecessor is withdrawn first, the party MUST also remove
-      the successor if it is Requested, Pending or Approved
-      (Section 5.5).  A late response cannot activate it.  A party
-      receiving a delete sends no reply delete for the named request.
-      Cancellation of a distinct successor is a local removal of that
-      successor.
-
-   *  If the successor becomes Active first, withdrawal of the
-      predecessor affects only the predecessor.  The identity provider
-      keeps both approvals effective until removal.  The application
-      MUST verify the successor's Pairing Token and activate the new
-      service configuration before switching traffic and removing the
-      predecessor.  It then MUST withdraw the predecessor using the
-      predecessor's request_jti and its original connection reference,
-      if any (Section 5.5).
-
-   *  If the successor is declined, expires, fails or is removed before
-      cutover, the party MUST undo any changes made for the successor
-      alone.  It MUST leave the predecessor in place if still active.
-      It MUST NOT restore a withdrawn approval.
-
-   Each party MUST release the reservation when either request reaches a
-   final state.  Losing a response to create does not release it.  The
-   application can collect using the successor's request_jti.  While the
-   original record for the successor remains active, repeated collection
-   recovers the same terms (Section 5.3) even after the predecessor has
-   been removed.  To stop the entire service while the outcome is
-   uncertain, a party MUST withdraw both outstanding requests by their
-   respective identifiers.
+   When the same assertion could match both approvals, Section 4.1
+   precludes overlap.  The administrators can withdraw the old approval
+   and then request the new one.  This can interrupt service, for
+   example when changing the subject mapping for ID-JAG (Section 7.1.1).
 
 5.8.  Starting a Pairing at the Identity Provider
 
@@ -1240,10 +1155,9 @@ Table of Contents
    omits the member (Section 6.5).  Every later message about that
    request or its service approval MUST carry the request's connection
    unchanged, or omit it when the request did, even after sign-in
-   migration (Section 7.1.1).  A replacement is a new request with its
-   own reference (Section 5.7).  The recipient MUST reject a message
-   that violates this rule.  A collect and a Pairing Token are verified
-   with the record bound to the request when present, and a delete as
+   migration (Section 7.1.1).  The recipient MUST reject a message that
+   violates this rule.  A collect and a Pairing Token are verified with
+   the record bound to the request when present, and a delete as
    Section 5.5 describes.  The members of connection only select a
    record.  A party's tenant is the one that holds the selected record
    (Section 4.1).  An approver at the identity provider administers that
@@ -1355,11 +1269,10 @@ Table of Contents
 
    Without a connection the application MUST request only OpenID Connect
    or SAML sign-in (Section 7).  The identity provider MUST reject any
-   other service and any replacement in this mode.  After enrollment,
-   the application MUST use the resulting active connection for
-   subsequent services.  Each later service requires a separate request
-   and approval.  It does not repeat the tenant choice, browser return
-   or confirmation.
+   other service in this mode.  After enrollment, the application MUST
+   use the resulting active connection for subsequent services.  Each
+   later service requires a separate request and approval.  It does not
+   repeat the tenant choice, browser return or confirmation.
 
    When the parties share no connection, Pairing Messages omit
    connection, and neither party has a record to verify the other
@@ -1471,11 +1384,14 @@ Table of Contents
    definition specifies the other members and which party supplies each.
    A service also uses the relevant values of app and idp (Section 4.3).
 
-   A service definition MUST specify a distinct capability set, the
-   party that enables each capability, how a validated assertion selects
-   the approval, and which connection the service depends on.  Only
-   sign-in can be established without a connection (Section 6.5).  At
-   activation each sign-in approval depends on the connection it
+   Each capability type MUST belong to exactly one service in the Tenant
+   Pairing Capabilities registry (Section 11.1).  A service definition
+   MUST list its complete set of required types, the party that enables
+   each, how a validated assertion selects the approval, and which
+   connection the service depends on.  Only sign-in can be established
+   without a connection (Section 6.5).
+
+   At activation each sign-in approval depends on the connection it
    establishes.  Other services depend on the connection in their
    request.  Removing one approval MUST NOT transfer another service to
    a different connection (Section 5.5).
@@ -1516,14 +1432,17 @@ Table of Contents
 
    Only the new sign-in approval depends on the OIDC connection as a
    result of this migration.  Removing SAML leaves that approval in
-   place but ends services that still depend on SAML (Section 5.5).  For
-   example, an ID-JAG approval obtained on SAML still uses its SAML
-   subject mapping.  To continue ID-JAG on OIDC, establish an approval
-   using the OIDC connection.  Verify subject continuity before changing
-   the mapping.  If grants for both mappings would have identical
-   matching inputs, Section 5.7 rules out overlapping approvals.  The
-   administrators must then retire the old approval before activating
-   the new one.
+   place and ends every approval that still depends on SAML
+   (Section 5.5).
+
+   For example, Acme's ID-JAG approval continues to use its SAML subject
+   mapping.  Retiring SAML ends that approval.  To use OIDC for ID-JAG,
+   Payroll needs a separate approval on the OIDC connection.  If the
+   issuer, issuing tenant, audience and recipient tenant stay the same,
+   Payroll cannot distinguish the two approvals (Section 5.7).  Before
+   enabling a new mapping, the application MUST verify subject
+   continuity and ensure that a grant issued under the old mapping
+   cannot be attributed to a different user under the new one.
 
    Messages about the sign-in approval continue to carry its original
    SAML reference (Section 6.1).  After the provider removes the SAML
@@ -1561,33 +1480,41 @@ Table of Contents
 
 7.3.  Identity Assertion JWT Authorization Grants
 
-   The application matches a validated ID-JAG by issuer, issuing tenant
-   when present, authorization server audience and recipient tenant when
-   present.  It MUST resolve the subject within that recipient tenant
-   using the approved SSO mapping.  A different authorization server
-   audience can distinguish a replacement from the old approval
-   (Section 5.7).
+   The application supplies the following member in both the
+   id_jag_audience and id_jag_issuer objects.
+
+   authorization_server:  REQUIRED.  The issuer identifier of the
+      application's resource authorization server.  The two values MUST
+      be identical, compared code point by code point.  The application
+      MUST NOT send a request with different values.  The identity
+      provider MUST reject a missing or mismatched value with
+      invalid_request (Section 5.1.1).
 
    id_jag_issuer:  Enabled by the application, which records trust in
-      ID-JAGs from idp.issuer and idp.tenant at
-      app.authorization_server.  It applies the paired tenants as
+      ID-JAGs from idp.issuer and idp.tenant at the server named by
+      authorization_server.  It applies the paired tenants as
       Section 4.1 describes.
 
    id_jag_audience:  Enabled by the identity provider, which records
-      issuance of ID-JAGs for app.authorization_server and app.tenant,
-      mapped to the connection.  The identity provider issues ID-JAGs
-      with aud set to app.authorization_server, tenant set to
-      idp.tenant, and aud_tenant set to app.tenant, each tenant claim
-      only when its member is present (Section 6.4 of
-      [I-D.ietf-oauth-identity-assertion-authz-grant]).
+      issuance of ID-JAGs for authorization_server and app.tenant,
+      mapped to the connection.  It issues ID-JAGs with aud set to
+      authorization_server, tenant set to idp.tenant and aud_tenant set
+      to app.tenant, each tenant claim only when its member is present
+      (Section 6.4 of [I-D.ietf-oauth-identity-assertion-authz-grant]).
+
+   The application matches a validated ID-JAG by issuer, issuing tenant
+   when present, authorization server audience and recipient tenant when
+   present.  It MUST resolve the subject within that recipient tenant
+   using the approved SSO mapping.  A different audience can distinguish
+   grants during a change of authorization server (Section 5.7).
 
 7.4.  Workload Authorization Grants
 
    wag_issuer:  Enabled by the application, which records idp.issuer and
-      its tenant claim as a Workload Identity Provider at
-      app.authorization_server.  The application registers idp.issuer
-      with its object's tenant_claim and idp.tenant as the
-      registration's distinguishing claim and value (Section 6.3 of
+      its tenant claim as a Workload Identity Provider at the server
+      named by authorization_server.  It registers idp.issuer with its
+      object's tenant_claim and idp.tenant as the registration's
+      distinguishing claim and value (Section 6.3 of
       [I-D.carleton-workload-authz-grant]), for app.tenant.  Because the
       identity provider now knows the application's tenant identifier,
       it MAY carry it as aud_tenant, as that section permits.
@@ -1602,7 +1529,11 @@ Table of Contents
    the keys and permissions (Sections 6.1 and 6.2 of that document)
    remain the authorization server's decision.
 
-   The object of this capability has one member:
+   The wag_issuer object carries the following service terms.
+
+   authorization_server:  REQUIRED.  The issuer identifier of the
+      application's resource authorization server, supplied by the
+      application.
 
    tenant_claim:  Added by the identity provider.  The name of the claim
       that carries idp.tenant, when it is not tenant (Section 6.3 of
@@ -1798,10 +1729,45 @@ Table of Contents
       application/pairing+jwt.
 
    *  JSON Web Token Claims: connection, op, capabilities, request_jti,
-      replaces, idp_tenant, idp, app.
+      idp_tenant, idp, app.
 
    *  New registries: Tenant Pairing Connection Types and Tenant Pairing
-      Capabilities.
+      Capabilities (Section 11.1).
+
+11.1.  Tenant Pairing Capabilities
+
+   Each entry records a unique capability type, its service, the party
+   that enables it and a reference to the service definition.  The
+   Service column groups the types required in one request (Section 7).
+   The service name is a registry label.  Only the capability types
+   appear in the capabilities array as type values.
+
+      +=================+================+=============+===========+
+      | Type            | Service        | Enabled by  | Reference |
+      +=================+================+=============+===========+
+      | oidc_client     | OpenID Connect | Identity    | Section   |
+      |                 | sign-in        | provider    | 7.1       |
+      +-----------------+----------------+-------------+-----------+
+      | oidc_issuer     | OpenID Connect | Application | Section   |
+      |                 | sign-in        |             | 7.1       |
+      +-----------------+----------------+-------------+-----------+
+      | saml_sp         | SAML sign-in   | Identity    | Section   |
+      |                 |                | provider    | 7.2       |
+      +-----------------+----------------+-------------+-----------+
+      | saml_idp        | SAML sign-in   | Application | Section   |
+      |                 |                |             | 7.2       |
+      +-----------------+----------------+-------------+-----------+
+      | id_jag_audience | ID-JAG         | Identity    | Section   |
+      |                 |                | provider    | 7.3       |
+      +-----------------+----------------+-------------+-----------+
+      | id_jag_issuer   | ID-JAG         | Application | Section   |
+      |                 |                |             | 7.3       |
+      +-----------------+----------------+-------------+-----------+
+      | wag_issuer      | Workload       | Application | Section   |
+      |                 | issuer trust   |             | 7.4       |
+      +-----------------+----------------+-------------+-----------+
+
+               Table 6: Initial Tenant Pairing Capabilities
 
 12.  References
 
@@ -2016,6 +1982,18 @@ Appendix A.  Open Issues
         both for a removed request and for an active approval whose
         original connection record is gone (Section 7.1.1), so it cannot
         serve as that indication.
+
+   17.  Whether to allow workload issuer trust without an SSO connection
+        when the Workload Identity Provider does not provide sign-in.
+        What evidence would bind the two tenants, and what would end the
+        approval in the absence of a connection (Section 6.5,
+        Section 7.4)?
+
+   18.  Whether an ID-JAG carrying both sub and a SAML NameID in sub_id
+        could support a change of subject mapping without interrupting
+        service (Section 7.1.1, Section 7.3).  How would the parties
+        verify that both identify the same user and handle grants issued
+        before the change?
 
 Acknowledgments
 
