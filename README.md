@@ -9,7 +9,8 @@ existing single sign-on connection to verify each other and approve
 additional identity services (OpenID Connect, SAML, ID-JAG, WAG)
 for a specific pair of tenants. Each request covers one complete service.
 Withdrawing sign-in removes the connection it established and ends
-approvals that depend on it. Active workload issuer trust survives.
+approvals that depend on it. Active workload issuer trust survives
+removal of the sign-in connection used to verify its request.
 Parties without an existing connection can establish sign-in first
 and use the resulting connection to request other services.
 
